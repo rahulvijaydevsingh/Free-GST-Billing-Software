@@ -74,7 +74,7 @@ import { splitPurchaseTax, clientPaperPrefs, clientPaperOptions, getPaperSize } 
 import { buildXlsx, colName } from '../src/utils/xlsx.js';
 import { bulkRowToProduct, closingStock, stockValueOf } from '../src/utils/products.js';
 import { upiNote, parseSupporters, shouldShowSupportNudge } from '../src/utils/supporters.js';
-import { parseChangelog, inlineParts } from '../src/utils/changelog.js';
+import { parseChangelog, headline, releaseTitles } from '../src/utils/changelog.js';
 import { unzipSync, strFromU8 } from 'fflate';
 import {
   compute44AE,
@@ -952,8 +952,8 @@ console.log('\n[V79] GST 16-character numbers, short year, portal state names, s
   eq(/12345/.test(numberFormatProblem({}, { fyLabel: fy, nextInvoice: 12345 })), true, 'Past 9999 the number grows to 17 characters and is flagged');
   eq(numberFormatProblem({ brandPrefix: 'KS' }, { fyLabel: fy, own: true, customPrefixes: { 'tax-invoice': 'VERYLONGPREFIX' } }).includes('VERYLONG'), false, 'An own series ignores Print Settings per-type prefixes');
   eq([placeOfSupplyLabel('01'), placeOfSupplyLabel('26'), placeOfSupplyLabel('97')], ['01-Jammu & Kashmir', '26-Dadra & Nagar Haveli & Daman & Diu', '97-Other Territory'], 'Places of supply spelt as on the GST portal');
-  eq(savedPdfNameFor({ invoiceNumber: 'INV/2026-27/0007', invoiceType: 'tax-invoice', data: { client: { name: 'Meera' } } }), { fileName: 'INV_INV-2026-27-0007.pdf', clientName: 'Meera' }, 'Saved PDF found under the name the editor saves it with');
-  eq(savedPdfNameFor({ invoiceNumber: 'CN/2026-27/0002', invoiceType: 'credit-note', data: {} }), { fileName: 'CN_CN-2026-27-0002.pdf', clientName: 'General' }, 'A credit note, no client: the General folder');
+  eq(savedPdfNameFor({ invoiceNumber: 'INV/2026-27/0007', invoiceType: 'tax-invoice', data: { client: { name: 'Meera' } } }), { fileName: 'INV-2026-27-0007.pdf', clientName: 'Meera' }, 'Saved PDF found under the name the editor saves it with');
+  eq(savedPdfNameFor({ invoiceNumber: 'CN/2026-27/0002', invoiceType: 'credit-note', data: {} }), { fileName: 'CN-2026-27-0002.pdf', clientName: 'General' }, 'A credit note, no client: the General folder');
 }
 
 console.log('\n[Audit 2026-10] Math and wiring fixes');
@@ -982,6 +982,8 @@ console.log('\n[Audit 2026-10] Math and wiring fixes');
   eq(due(new Date(2026, 5, 10), 'ITR filing (non-audit)'), '2026-07-31', 'In June the ITR due this 31 July shows (not next year)');
   eq(due(new Date(2026, 3, 5), 'Form 26Q'), '2026-05-31', 'Form 26Q for January-March is due 31 May');
   eq(due(new Date(2026, 3, 5), 'Form 27EQ'), '2026-05-15', 'Form 27EQ for January-March is due 15 May');
+  eq([due(new Date(2026, 4, 1), 'Form 27EQ'), due(new Date(2026, 4, 15), 'Form 27EQ')], ['2026-05-15', '2026-05-15'], 'Form 27EQ for January-March still shows in May, up to its due date');
+  eq(due(new Date(2026, 4, 31), 'Form 26Q'), '2026-05-31', 'Form 26Q for January-March still shows on 31 May');
 
   eq(parseLocalDate('2026-04-01').getMonth(), 3, 'A YYYY-MM-DD date is read as a local date');
   eq(formatDateGST('2026-04-01'), '01-04-2026', 'GST date format from a local date');
@@ -1035,12 +1037,16 @@ console.log('\n[V80] Support page: UPI payment note and the supporters tracker')
   eq([odd.supporters, odd.goal, odd.thanks, odd.updated], [null, null, [], ''], 'Odd values are left out, never shown as they are');
   eq(parseSupporters({ totalReceived: 1, thanks: ['<img src=x onerror=alert(1)>'.repeat(5)] }).thanks[0].length, 60, 'Names are cut to 60 characters (and shown as text, never HTML)');
 
-  // Daily support card on the Dashboard.
+  // Weekly support card on the Dashboard (daily before v1.10.88).
   const day = new Date(2026, 9, 24, 10, 0);
   const show = (n, st, at = day) => shouldShowSupportNudge(n, st, at);
   eq([show(9, {}), show(10, {})], [false, true], 'The daily card waits for 10 invoices');
   eq(show(50, { hiddenOn: '2026-10-24' }), false, '"Not today" hides it for the rest of the day');
-  eq(show(50, { hiddenOn: '2026-10-24' }, new Date(2026, 9, 25, 0, 5)), true, 'It is back the next morning (local date, not UTC)');
+  // v1.10.88 - weekly, not daily.
+  eq(show(50, { hiddenOn: '2026-10-24' }, new Date(2026, 9, 25, 0, 5)), false, 'Hidden today: not back the next morning (weekly now)');
+  eq(show(50, { hiddenOn: '2026-10-24' }, new Date(2026, 9, 31, 0, 5)), true, 'Back 7 days later (local date, not UTC)');
+  eq([show(50, { shownOn: '2026-10-24' }), show(50, { shownOn: '2026-10-20' }), show(50, { shownOn: '2026-10-17' })], [true, false, true],
+    'Shown today stays up today; then not again until 7 days have passed');
   eq([show(50, { snoozedUntil: day.getTime() + 1 }), show(50, { snoozedUntil: day.getTime() - 1 })], [false, true], '"Hide for 30 days" holds until the date passes');
   eq(show(500, { never: true }), false, 'The old "Don\'t show again" is still honoured');
   eq(show(50, { snoozedAt: day.getTime() }), true, 'The old 120-day snooze no longer hides it');
@@ -1078,9 +1084,19 @@ console.log('\n[V81] What\'s new: the changelog on the Support page');
     { kind: 'item', text: 'CSV dates read day first.', children: [] },
   ], 'Items, nested items and wrapped lines');
   eq(e[1].sections[0].blocks.map((b) => b.kind), ['para', 'item'], 'A plain line is a paragraph');
-  eq(inlineParts('**B** *i* `c` [x](https://a.b) [y](docs/z.md) [j](javascript:alert(1))').map((p) => p.t),
-    ['b', 'text', 'i', 'text', 'code', 'text', 'link', 'text'], 'Bold, italic, code and http links; other links stay text');
-  eq(inlineParts('[j](javascript:alert(1))').some((p) => p.t === 'link'), false, 'A javascript: link is never a link');
+  // v1.10.86 - only the main titles on Support & About.
+  eq(headline('**Sales orders, with a dispatch status** (#135, #112): the order between the quotation and the invoice.'), 'Sales orders, with a dispatch status', 'A bold lead is the title');
+  eq(headline("**Duplicate** keeps the invoice's currency: a copy of a USD invoice opened in INR."), "Duplicate keeps the invoice's currency", 'A one-word bold lead: its first clause instead');
+  eq(headline("**The app's status is a dot on *Control Panel*.** The box is gone."), "The app's status is a dot on Control Panel", 'Italics inside the bold lead are plain text');
+  eq(headline("The invoice screen's **Save & Download** button is now **Save PDF** (it still saves)."), "The invoice screen's Save & Download button is now Save PDF", 'No bold lead: the first sentence, without Markdown');
+  eq(headline('Docker: `FGSB_ALLOW_UNSAFE_LAN` is gone. More text.'), 'Docker: FGSB_ALLOW_UNSAFE_LAN is gone', 'A one-word lead before ":" keeps the next clause');
+  eq(headline('See [the guide](javascript:void) <b>now</b>'), 'See the guide <b>now</b>', 'A link is only its text, and HTML stays text (React shows it as text)');
+  const long = headline(`A ${'very '.repeat(30)}long line`);
+  eq([long.length <= 81, long.endsWith('…'), long.includes('  ')], [true, true, false], 'A long first sentence is cut short at a word, with ...');
+  eq(releaseTitles(e[0]), [{ title: 'Fixed', items: ['Old Node.js', 'CSV dates read day first'], more: 0 }], 'Titles per section; nested items are left out');
+  const many = { sections: [{ title: 'Added', blocks: Array.from({ length: 11 }, (_, i) => ({ kind: 'item', text: `**Thing ${i}** here`, children: [] })) }, { title: 'Changed (#92, thanks @x)', blocks: [{ kind: 'item', text: 'One change.', children: [] }] }, { title: 'Thanks', blocks: [{ kind: 'item', text: 'Reported by @a.', children: [] }] }] };
+  eq(releaseTitles(many).map((s) => [s.title, s.items.length, s.more]), [['Added', 8, 3], ['Changed', 1, 0]], 'At most 8 per section (the rest counted), "Changed (...)" is Changed, no Thanks');
+  eq(releaseTitles(e[1]), [{ title: 'Added', items: ['Lock button'], more: 0 }], 'A plain paragraph gives no title');
 }
 
 console.log('\n[ERR-006] A client on custom paper keeps its width');

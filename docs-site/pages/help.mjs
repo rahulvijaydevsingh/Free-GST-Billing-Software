@@ -14,30 +14,76 @@ export default [
 <h2>The sidebar</h2>
 <p>From top to bottom:</p>
 <ul>
-  <li><strong>Your business</strong>, with a pencil to edit it. If you have more than one, click the name to <a href="#switch-business">switch</a>.</li>
-  <li><strong>The screens</strong>: Dashboard, New Invoice, Clients, Products, Expenses, Purchases, Recurring, Receipts, Cash book, Reports, GST Returns and Income Tax. Features you <a href="settings.html#features">turn off</a> disappear from here.</li>
+  <li><strong>Your business</strong>. Click the name for <b>Edit business details</b> and, if you have more than one business, to <a href="#switch-business">switch</a>. The pencil beside it opens <a href="#menu-groups">Customise menu</a>.</li>
+  <li><strong>The screens</strong>, in three groups: <b>Sales</b> (Dashboard, New Invoice, Clients, Receipts, Recurring), <b>Stock &amp; buying</b> (Products, Purchases, Suppliers) and <b>Money &amp; reports</b> (Expenses, Cash &amp; bank, Reports, GST Returns, Income Tax). <b>Dashboard</b> opens the <a href="dashboard.html">Dashboard</a>, with your invoice list. <b>Suppliers</b> opens Purchases on its <a href="purchases.html#suppliers">Suppliers</a> tab; it shows when Purchases is on. Features you <a href="settings.html#features">turn off</a> disappear from here; a group with nothing left in it is not shown.</li>
   <li><strong>Update to v…</strong>, when a new version is out.</li>
-  <li><a href="#support"><strong>Support &amp; About</strong></a>, <strong>Control Panel</strong> and <strong>Settings</strong>.</li>
-  <li>A dot on <b>Control Panel</b>: green when the app is running, red when it is not (hover over it to read which).</li>
+  <li>Arranged your menu before version 1.10.88? If you had not changed the <b>Stock &amp; buying</b> group, Expenses moves to <b>Money &amp; reports</b> by itself. If you had, Expenses stays where you put it; move it in <a href="#menu-groups">Customise menu</a> if you like. Suppliers appears just after Purchases.</li>
+  <li><a href="#support"><strong>Support &amp; About</strong></a> and <strong>Settings</strong>. Updating, backup ZIPs, restarting and stopping the app are in Settings (<a href="settings.html#updates">App &amp; updates</a> and <a href="backup.html#backup-zip">Data &amp; Backups</a>); the Control Panel moved there in version 1.10.86.</li>
+  <li><a href="#menu-dots">Red dots</a> on the screens that need you.</li>
 </ul>
 <p>At the end of the Dashboard, below the invoices, a small line shows the app's version, a link to DiceCodes and <a href="#support">Support</a>. It is never printed.</p>
-<p>The ☰ button beside the app name shrinks the sidebar to a slim strip of icons and gives the page more room; it is highlighted while the menu hides itself. Point at the strip to open it. Click ☰ again to keep the menu open.</p>
-<p><b>At the top right of every screen</b> are small buttons: <b>?</b> opens this User Guide in your browser (it needs internet), the 🔔 bell opens <a href="#notifications">Notifications</a>, the Wi-Fi button turns <a href="security.html#offline-mode">Offline mode</a> on or off and shows what it changes (it turns orange, with a line through it, while Offline mode is on), the moon or sun switches <a href="#dark-mode">dark mode</a>, and, when a <a href="settings.html#lock">PIN</a> is set, the padlock locks the app. On a phone they sit in the bar at the top, beside the ☰ menu button. You can hide or reorder them in <a href="settings.html#features-menu">Settings → Features</a>.</p>
+<p>The button beside the app name (an arrow pointing left) collapses the menu to a slim strip of icons and gives the page more room. It stays collapsed until you open it again: click the same button (now an arrow pointing right) or press <kbd>Ctrl</kbd> + <kbd>B</kbd>. Point at an icon to see its name. In the strip every item is shown, with a thin line between the groups. On a PC, <b>Free forever</b> sits in the top bar, just before Search.</p>
+<p><b>At the top of every screen</b> is one line. On the left is the screen's name with its ${ui('?')} (point at it for a line about the screen; click it for this guide), a count such as <b>12 invoices</b>, and the screen's own choices (the Dashboard's <b>Totals for</b>, the year on Income Tax). On the right are the <b>Search…</b> box, which opens <a href="#command-palette">Quick search</a> (<kbd>Ctrl</kbd> + <kbd>K</kbd>), then ${ui('Lock')}, which locks the app at once (only when a <a href="settings.html#lock">PIN</a> is set; or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>), the screen's main button (${ui('Add Product')}, ${ui('Add Purchase Bill')}…; on the Dashboard ${ui('New Invoice')} sits above the invoice list instead), the 🔔 bell, which opens <a href="#notifications">Notifications</a>, and the gear. In a narrower window the search box becomes a magnifying glass. On a phone the bar at the top has the ☰ menu button, the app name, your business, the search, Lock, the bell and the gear; under it is the screen's name with its main button.</p>
+<p>Every button shows what it does when you rest the mouse on it or move to it with the <kbd>Tab</kbd> key.</p>
 <p>On a narrow screen, the sidebar folds away behind the ☰ menu button.</p>
-<figure class="narrow"><img src="assets/img/dashboard-phone.png" alt="The Dashboard on a phone: the ☰ menu button, app name, business name and the ?, bell, Wi-Fi and moon buttons in the bar at the top, then the Dashboard buttons, the overdue banner, the Totals for box and the total cards one under another." loading="lazy"><figcaption>The Dashboard at phone width.</figcaption></figure>
+<figure class="narrow"><img src="assets/img/dashboard-phone.png" alt="The Dashboard on a phone: the ☰ menu button, app name and business name in the bar at the top, then the overdue banner, the Totals for box and the total cards one under another." loading="lazy"><figcaption>The Dashboard at phone width.</figcaption></figure>
+</section>
+
+<section id="gear-menu">
+<h3>The gear menu</h3>
+<p>Click the gear (it says <b>More</b> when you point at it) for the rest of the buttons, with their names. From top to bottom:</p>
+<ul>
+  <li><b>This screen's other buttons</b>, for example ${ui('Customise Dashboard')}, ${ui('Import / export CSV')} and ${ui('Import IRN')} on the Dashboard, ${ui('Import CSV')} and ${ui('Bulk edit')} on Products, ${ui('GST Portal')} on GST Returns.</li>
+  <li><b>The app's buttons</b>: ${ui('User guide')} (opens this guide in your browser; it needs internet), ${ui('Keyboard shortcuts')} (see <a href="#keyboard">Keyboard shortcuts</a>), ${ui('Report a problem')} (see <a href="troubleshooting.html#report-a-problem">Report a problem</a>), ${ui('Pair a phone or tablet')} (see <a href="phone.html">Use on a phone or tablet</a>), ${ui('Offline mode: on')} or ${ui('Offline mode: off')} (see <a href="security.html#offline-mode">Offline mode</a>), ${ui('Dark mode')} or ${ui('Light mode')} (see <a href="#dark-mode">Dark mode</a>) and ${ui('All settings')}.</li>
+  <li><b>Accessibility</b>: four tick switches, ${ui('High contrast')}, ${ui('Bigger buttons and spacing')}, ${ui('Reduce motion')} and ${ui('Always show keyboard focus')}. Ticking one keeps the menu open, so you can tick several. They are also in <a href="settings.html#appearance">Settings → Appearance</a>. Invoices, PDFs and prints never change with them.</li>
+</ul>
+<p><kbd>Esc</kbd> or a click elsewhere closes the menu. You can hide the bell and the app's buttons, or change their order, in <a href="settings.html#features-menu">Settings → Features</a>.</p>
+</section>
+
+<section id="menu-dots">
+<h2>Red dots in the menu</h2>
+<p>A small red dot on a menu item means something there needs you. Point at it (or at the item) to read why, for example "2 overdue invoices". A number in the dot says how many.</p>
+<div class="table-wrap"><table>
+  <tr><th>Item</th><th>The dot means</th><th>It goes away when</th></tr>
+  <tr><td><b>Dashboard</b></td><td>Invoices whose due date has passed and are not fully paid (the same ones as the bell's <b>overdue invoices</b>), and return claims waiting more than 30 days (with returns and RTO on).</td><td>You record the payment, or the claim is settled.</td></tr>
+  <tr><td><b>Recurring</b></td><td>Recurring invoices the app made today, a template that is due and was not made yet (the app was off), one that will be made in the next 3 days, or one that has ended or ends this month.</td><td>The next day, or once the invoice is made (${ui('Generate Now')}), or you change or switch off the template.</td></tr>
+  <tr><td><b>Clients</b></td><td>Clients who owe more than their <a href="clients.html#credit-limit">credit limit</a>.</td><td>They pay, or you change the limit.</td></tr>
+  <tr><td><b>Cash &amp; bank</b></td><td>Bank statement lines still to match, imported more than 7 days ago.</td><td>You match or ignore them in Bank matching.</td></tr>
+  <tr><td><b>Products</b></td><td>Products at or below your low-stock limit.</td><td>You add stock, or turn stock alerts off in <a href="settings.html#stock">Settings</a>.</td></tr>
+  <tr><td><b>GST Returns</b></td><td>A return due in the next 10 days. Point at it to see which and when.</td><td>The date passes, or you mark that month's GSTR-1 / GSTR-3B <b>Filed</b> on GST Returns.</td></tr>
+  <tr><td><b>Settings</b></td><td>A new version of the app is out.</td><td>You update, or close the update message for that version.</td></tr>
+  <tr><td>Any screen</td><td>"New in this update": the screen got something new in the latest update.</td><td>You open that screen once.</td></tr>
+</table></div>
+<p>A closed group shows one dot on its name when an item inside has one; so does a group whose item you took out of the menu in <a href="#menu-groups">Customise menu</a>. In the slim icon menu the dot sits on the icon (or on the group's thin line). On a phone, the ☰ menu button has a dot when anything inside the menu does.</p>
+<p>The dots and the 🔔 <a href="#notifications">bell</a> always agree: ${ui('Mark all as read')} in the bell clears the same dots, and they come back together when something new happens. They are checked when the app opens, when you go to another screen, a moment after you save an invoice, product, purchase or template, and every 10 minutes. To turn them off, untick <b>Red dots in the menu</b> in <a href="settings.html#appearance">Settings → Appearance</a>; the bell keeps working. To stop one kind of reminder in both places, untick it in <a href="settings.html#reminders">Settings → Features → Reminders</a>.</p>
+</section>
+
+<section id="menu-groups">
+<h2>Open, close and customise the menu</h2>
+<p><b>Open or close a group</b>: click its name (or press <kbd>Enter</kbd> on it). The little arrow points down when it is open. The app remembers which groups you closed. A closed group still shows the screen you are on.</p>
+<p><b>Customise menu</b>: click the pencil beside your business name at the top of the sidebar (or ${ui('Customise menu…')} in <a href="settings.html#features-menu">Settings → Features</a>). The window lists the groups and their items as the menu shows them, and a <b>Bottom of the menu</b> part for Support &amp; About, Control Panel and Settings. It works with a mouse, a finger or the keyboard; on a phone it opens from the bottom of the screen.</p>
+<ul>
+  <li>${ui('↑')} and ${ui('↓')} move an item or a whole group. At the top or bottom of a group an item moves on into the next group.</li>
+  <li>Or drag the grip (⋮⋮) at the left of an item or a group, with the mouse or a finger. A blue line shows where it will go; drop an item into another group to move it there.</li>
+  <li>The <b>Open</b> switch beside a group's name sets whether it is open or closed in the menu.</li>
+  <li>The switch on an item takes it out of the menu, or puts it back. This only changes the menu: the screen stays on, and quick search (<kbd>Ctrl</kbd> + <kbd>K</kbd>) still opens it. Dashboard, New Invoice, Clients, Support &amp; About and Settings say <b>Always shown</b>.</li>
+  <li>An item greyed out with <b>Off in Settings → Features</b> is a feature that is switched off. Click the link to turn it on in <a href="settings.html#features">Settings → Features</a>.</li>
+  <li>${ui('Reset menu')} puts back the three groups in the usual order, opens them all and shows every item. ${ui('Done')}, ${ui('✕')} or <kbd>Esc</kbd> closes the window.</li>
+</ul>
+<p>Changes are saved straight away, and <a href="settings.html#features-menu">Settings → Features</a> shows the same order. Support &amp; About and Settings always stay at the bottom.</p>
 </section>
 
 <section id="support">
 <h2>Support &amp; About</h2>
 <p>Who makes the app, and how to help it grow. Free ways come first: star it on GitHub, tell another business, report a bug or ask for a feature. If you want to give money, scan the UPI QR with any UPI app, for any amount. The page also lists what DiceCodes builds for businesses: custom software and web apps, changes to this app, setup and data migration, support plans, AI integration and automation, and mobile apps.</p>
-<p>The app stays free whatever you choose. Nothing is locked, and nothing is ever printed on your invoices. Once you have made 10 invoices, the Dashboard shows a small <a href="dashboard.html#support-card">support card</a> once a day; ${ui('Not today')} hides it until tomorrow and ${ui('Hide for 30 days')} for a month.</p>
+<p>The app stays free whatever you choose. Nothing is locked, and nothing is ever printed on your invoices. Once you have made 10 invoices, the Dashboard shows a small <a href="dashboard.html#support-card">support card</a> once a week (not every day); ${ui('Not now')} hides it for the rest of that day and ${ui('Hide for 30 days')} for a month. Right after a big moment (your first GSTR-1 file downloaded, your 100th invoice, a backup restored, or the books closed for a period) a one-time thank-you takes its place that day; each of these shows only once, and ${ui('Not now')} closes it for good.</p>
 <p>Scanning the QR fills in the payment note "Free GST Billing support - <i>your business name</i>", so DiceCodes can thank you; untick <b>Include my business name</b> to leave it out. The page also shows how much users have given so far and what it is going towards.</p>
-<p>Once a month at most, a one-line note at the top of the app asks for a star on GitHub. ${ui('✕')} hides it for 30 days; ${ui('Star on GitHub')} or ${ui('Already starred')} hides it for good. It never appears while you are making an invoice.</p>
+<p>Once a week, the first time you open the app in the morning (5 am to noon), a small window asks: <b>Enjoying Free GST Billing?</b> A star on GitHub or any amount by UPI keeps it free for every business. ${ui('⭐ Star on GitHub')} opens the app's GitHub page (a free account is needed to give a star), ${ui('Support with UPI')} opens <a href="support.html">Support &amp; About</a>, ${ui('Share on WhatsApp')} opens WhatsApp with a short message about the app, ${ui('Already did ✓')} stops the star part (a support-only note then comes once a month), and ${ui('Later')} (or Esc, or a click outside) closes it until next week. If you do not open the app on a morning that week, it waits for the next morning you do. It never shows on the first day you use the app, over another window or the PIN screen, or on a paired phone, and on a day it shows the Dashboard's support card waits for the next day.</p>
 </section>
 
 <section id="switch-business">
 <h2>Switching business</h2>
-<p>With more than one business saved, click its name at the top of the sidebar and choose another. Every screen changes to that business's invoices, purchases, expenses, receipts, recurring invoices, reports and returns. <b>Manage profiles…</b> opens <a href="settings.html#multiple-businesses">Settings</a>.</p>
+<p>Click the business name at the top of the sidebar to open its list. <b>Edit business details</b> opens your business's details in <a href="settings.html#company-details">Settings</a>. With more than one business saved, choose another to switch. Every screen changes to that business's invoices, purchases, expenses, receipts, recurring invoices, reports and returns. <b>+ Add another business</b>, under the names, sets up another business with its own invoices, numbering and GST details: Settings opens on an empty Business details form (the business you were on is kept in <a href="settings.html#business-profiles">Your businesses</a> first). Fill it in and click ${ui('Save business details')}. <b>Manage businesses…</b> opens <a href="settings.html#multiple-businesses">Settings</a>.</p>
 </section>
 
 <section id="notifications">
@@ -46,12 +92,27 @@ export default [
 <p>Click it to open the <b>Notifications</b> window. Each line is a button: click it and the window closes and takes you to the screen where you deal with it.</p>
 <div class="table-wrap"><table>
   <tr><th>Line</th><th>What it means</th><th>Clicking it opens</th></tr>
+  <tr><td>🔁 <b>N recurring invoices due to be made</b></td><td>A <a href="recurring.html#automatic">recurring template</a> is due but its invoice was not made (the app was off on that day, or it failed). Open Recurring and use ${ui('Generate Now')}.</td><td>Recurring</td></tr>
   <tr><td>🔁 <b>N recurring invoices auto-generated today</b></td><td>The app made invoices from your <a href="recurring.html#automatic">recurring templates</a> today. Check them and download the PDFs.</td><td>Dashboard</td></tr>
   <tr><td>⚠ <b>N overdue invoices</b></td><td>Tax invoices, bills of supply and composition bills not fully paid whose <b>Due Date</b> has passed. The first three numbers are shown. Quotations, proformas, challans, credit notes and cancelled invoices never appear.</td><td>Dashboard (see <a href="dashboard.html#overdue">Overdue invoices and reminders</a>)</td></tr>
   <tr><td>⏰ <b>N invoices due in next 3 days</b></td><td>Unpaid sales whose due date is today or within 3 days, with the client's name. A good time for a polite reminder.</td><td>Dashboard</td></tr>
-  <tr><td>📋 <b>N GST filings due in next 10 days</b></td><td>GSTR-1, GSTR-3B, TDS, TCS, advance tax and ITR dates coming up, with how many days are left ("today" or "4d").</td><td>GST Returns (see <a href="gst-returns.html#filing-guide">the filing guide</a>)</td></tr>
+  <tr><td>🔁 <b>Rent invoice for Ravi Traders will be made on 5 Dec</b></td><td>A <a href="recurring.html#automatic">recurring invoice</a> will be made in the next 3 days (named by its first item and the client). Several say <b>N recurring invoices will be made in the next 3 days</b>.</td><td>Recurring</td></tr>
+  <tr><td>🔁 <b>N recurring invoices ending</b></td><td>A recurring template that is still switched on has reached its end date or its number of invoices, or ends this month. Change the end, or switch it off.</td><td>Recurring</td></tr>
+  <tr><td>📝 <b>N quotations not turned into an invoice after 7 days</b></td><td>Quotations and proformas from the last 90 days not yet converted to an invoice (or a sales order). A good time to follow up with the client.</td><td>Dashboard</td></tr>
+  <tr><td>🚚 <b>N challans and sales orders not invoiced after 7 days</b></td><td>Delivery challans not yet taken over by an invoice, and sales orders not fully invoiced, from the last 90 days.</td><td>Dashboard (the Sales orders folder when one is an order)</td></tr>
+  <tr><td>💳 <b>N clients over the credit limit</b></td><td>Clients who owe more than the <a href="clients.html#credit-limit">credit limit</a> on their client form, worked out as on Clients.</td><td>Clients</td></tr>
+  <tr><td>🏦 <b>N bank lines to match</b></td><td>Lines of a bank statement imported more than 7 days ago that are still not matched or ignored.</td><td>Cash &amp; bank, Bank matching</td></tr>
+  <tr><td>↩ <b>N return claims waiting more than 30 days</b></td><td>With online orders' returns and RTO on: claims not filed, filed with no answer, or approved but not fully paid, for more than 30 days.</td><td>Dashboard, Returns folder</td></tr>
+  <tr><td>🧾 <b>Deposit ₹X TDS by 7 Dec</b></td><td>Last month you deducted TDS on purchase bills (or collected TCS on invoices). It is deposited by the 7th of this month; March's by 30 April. Shown from the 1st until that date.</td><td>Reports, TDS &amp; TCS</td></tr>
+  <tr><td>🧾 <b>Send the quarterly TDS summary to your CA</b></td><td>A week before 31 July, 31 October, 31 January and 31 May, when the quarter before had TDS on purchase bills (Form 26Q).</td><td>Reports, TDS &amp; TCS</td></tr>
+  <tr><td>🧮 <b>Advance tax: 75% of this year's income tax is due by 15 Dec</b></td><td>A week before 15 June, 15 September, 15 December and 15 March, only while the Income tax screen is on. It applies when your tax for the year is more than ₹10,000.</td><td>Income tax</td></tr>
+  <tr><td>📅 <b>A new financial year has started</b></td><td>The first two weeks of April: invoice numbers restart, so check your prefixes, close last year's books and make a year-end backup. Three buttons: ${ui('Invoice numbers')}, ${ui('Close the books')} and ${ui('Backups')}.</td><td>Settings</td></tr>
+  <tr><td>📋 <b>N GST filings due in next 10 days</b></td><td>GSTR-1, GSTR-3B, TCS return and ITR dates coming up (Form 26Q and advance tax have their own lines above), with how many days are left ("today" or "4d"). A month's GSTR-1 or GSTR-3B marked <b>Filed</b> on GST Returns (month view) is left out.</td><td>GST Returns (see <a href="gst-returns.html#filing-guide">the filing guide</a>)</td></tr>
+  <tr><td>💾 <b>Your last backup was N days ago</b></td><td>No backup copy made off this computer for 7 days. The app already saves your books on this computer every day; this is about a copy you keep elsewhere, on a USB stick or Google Drive. It counts a backup ZIP (${ui('Back up now')} here, or ${ui('Create Backup')} in <a href="backup.html#backup-zip">Settings → Data &amp; Backups</a>) and an <a href="backup.html#export-import">Export</a>. Never made one? It says <b>No backup copy off this computer yet</b>, a week after you start. ${ui('Back up now')} makes one ZIP file and shows a progress bar, then the file's name, size and folder with an ${ui('Open folder')} button: copy that file to your USB stick or Google Drive. You can close the window while it works. ${ui('Not now')} (or ${ui('Mark all as read')}) hides it for 7 days.</td><td>Stays in the bell</td></tr>
   <tr><td>📦 <b>N products low on stock</b></td><td>Products at or below your low-stock limit (5 unless you changed it), with how many are left. Not shown when stock alerts are off in <a href="settings.html#stock">Settings</a>.</td><td>Products (see <a href="products.html#low-stock">Low stock</a>)</td></tr>
 </table></div>
+<p>The same things show as <a href="#menu-dots">red dots</a> on the menu items, so you can see where to go without opening the bell. Invoices and recurring templates are those of the business you have open.</p>
+<p><b>Too many reminders?</b> Each kind has its own switch in <a href="settings.html#reminders">Settings → Features → Reminders</a>. A kind switched off leaves the bell and the menu's red dots.</p>
 <p>When nothing needs you, the window says <b>All clear ✨ — nothing needs your attention right now.</b></p>
 <p>${ui('Mark all as read')} clears everything shown and the count goes to zero. The app remembers exactly what you cleared, so a line comes back by itself only when something changes: a new invoice becomes overdue, a different product runs low, or the stock number changes. Clearing does not mark any invoice as paid; record the payment on the <a href="dashboard.html#payments">Dashboard</a> for that.</p>
 <div class="note tip"><strong>Something wrong?</strong>
@@ -63,29 +124,55 @@ export default [
 
 <section id="command-palette">
 <h2>Quick search: Ctrl + K</h2>
-<p>Press <kbd>Ctrl</kbd> + <kbd>K</kbd> anywhere, even while typing, and start typing. You can:</p>
+<p>Click the <b>Search…</b> box at the top of every screen (in a narrow window or on a phone, the magnifying glass at the top), or press <kbd>Ctrl</kbd> + <kbd>K</kbd> anywhere, even while typing, and start typing. You can:</p>
 <ul>
-  <li>go to any screen, or start a new invoice;</li>
+  <li>go to any screen, or start a new invoice or a new purchase bill;</li>
+  <li>${ui('Record payment (new receipt)')}: opens a <a href="receipts.html#new-receipt">new payment receipt</a> over the screen you are on, for money you received;</li>
+  <li>${ui('New client')}: the client form over the screen you are on; ${ui('New expense')}: opens Expenses with the Add Expense form open; ${ui('Cash in / out (cash book entry)')}: opens the Cash book with its new entry form outlined;</li>
+  <li>${ui('Check my books')}: opens <a href="reports.html#check-my-books">Check my books</a> in Reports;</li>
   <li>open an invoice by its number or client;</li>
   <li>find a client by name or GSTIN, or a product by name or HSN, which opens their list;</li>
-  <li>jump to Settings, switch dark mode, or see what is new in an update.</li>
+  <li>jump to Settings, switch dark mode, or see what is new in an update;</li>
+  <li>ask a question, such as <code>how do I add my logo</code>, <code>credit note</code> or <code>bill kaise banaye</code> (see below);</li>
+  <li>find a page of this guide by its title.</li>
 </ul>
 <ol class="steps">
-  <li><strong>Open it</strong>Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>). A box opens with <b>Type a command or page name…</b></li>
-  <li><strong>Type a few letters</strong>For example <code>gst</code>, an invoice number such as <code>0012</code>, or part of a client's name. The list narrows as you type.</li>
+  <li><strong>Open it</strong>Click <b>Search…</b> at the top, or press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>). A box opens with <b>Search, or ask: how do I…</b></li>
+  <li><strong>Type a few letters or words</strong>For example <code>gst</code>, an invoice number such as <code>0012</code>, part of a client's name, or a question. The list narrows as you type, in groups: <b>Screens</b>, <b>How do I…</b>, <b>Settings</b>, your <b>Invoices</b>, <b>Clients</b> and <b>Products</b>, and <b>Help pages</b>. When what you type looks like an invoice number or a name, your invoices, clients and products come first.</li>
   <li><strong>Pick one</strong>Move with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd>, or click it. The box closes and the screen opens.</li>
 </ol>
-<p><kbd>Esc</kbd>, or a click outside the box, closes it. If nothing fits you see <b>Nothing matches "…"</b>: try fewer letters. ${ui('All shortcuts (Ctrl+/)')} at the bottom opens the list of <a href="#keyboard">keyboard shortcuts</a>.</p>
+<p><kbd>Esc</kbd>, or a click outside the box, closes it. If nothing fits you see <b>Nothing matches "…"</b>: try fewer words, or click <b>search the user guide</b>. ${ui('All shortcuts (Ctrl+/)')} at the bottom opens the list of <a href="#keyboard">keyboard shortcuts</a>.</p>
+<h3>How do I… answers</h3>
+<p>With the box empty, a few common questions are listed under <b>How do I…</b>; type a few words of your question to find the others (about 85: invoices and credit notes, payments, WhatsApp, GST returns, stock, backups, phone, updates and more). Typing mistakes and everyday words such as <code>bill</code>, <code>challan</code> or <code>udhaar</code> work too. Each answer has two ways to go:</p>
+<div class="table-wrap"><table>
+  <tr><th>You do</th><th>What happens</th></tr>
+  <tr><td>Click the question, or press <kbd>Enter</kbd></td><td><b>Take me there</b>: the app opens the screen or Settings part where it is done (the line under the question says where, for example <b>Opens Settings → Branding</b>) and outlines the box for a moment.</td></tr>
+  <tr><td>Click ${ui('Guide')} on its right, or press <kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>Opens the part of this guide that explains it, in your browser. It needs the internet.</td></tr>
+</table></div>
+<p>If the screen it needs is switched off in <a href="settings.html#features">Settings, Features</a>, Features opens instead and a message says what to turn on. Results under <b>Help pages</b> are pages and sections of this guide; they open in your browser too.</p>
 <figure><img src="assets/img/app-palette.png" alt="Quick search finding a client and their invoices." loading="lazy"><figcaption>Quick search finding a client and their invoices.</figcaption></figure>
 </section>
 
 <section id="keyboard">
 <h2>Keyboard shortcuts</h2>
+<p>The list is also in the app: click the gear at the top right of any screen and pick ${ui('Keyboard shortcuts')}, or press <kbd>Ctrl</kbd> + <kbd>/</kbd>. ${ui('User guide')} in the same menu opens this guide.</p>
 <table>
-  <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Quick search</td></tr>
-  <tr><td><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td>New invoice</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Quick search (the <b>Search…</b> box)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td>New invoice (when you are not typing in a box)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></td><td>New purchase bill (when you are not typing in a box). You can also press <kbd>Ctrl</kbd> + <kbd>K</kbd> and type <code>purchase</code>.</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd></td><td>Open <b>Products</b> (when you are not typing in a box, and the screen is switched on in <a href="settings.html#features">Settings → Features</a>)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd></td><td>Open <b>Purchases</b> (when you are not typing in a box, and the screen is switched on in <a href="settings.html#features">Settings → Features</a>)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd></td><td>Open <b>Cash &amp; bank</b> (when you are not typing in a box, and the screen is switched on in <a href="settings.html#features">Settings → Features</a>)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>R</kbd></td><td>Open <b>Reports</b> (when you are not typing in a box, and the screen is switched on in <a href="settings.html#features">Settings → Features</a>)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>E</kbd></td><td>Open <b>Expenses</b> (when you are not typing in a box, and the screen is switched on in <a href="settings.html#features">Settings → Features</a>)</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Save the invoice (on the invoice screen)</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td><td>Download the PDF (on the invoice screen)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Add an item row (on the invoice screen)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd></td><td>Copy the item row the cursor is in, just below it (on the invoice screen)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Delete</kbd></td><td>Remove the item row the cursor is in; Undo puts it back (on the invoice screen)</td></tr>
+  <tr><td><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd></td><td>With a line's grip (⋮⋮) focused, move that line up or down (on the invoice screen)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td><td>Hide or show the preview (on the invoice screen; remembered)</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>Collapse the menu to icons, or open it again (also the button beside the app name)</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></td><td>Lock the app (when a PIN is set)</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>/</kbd></td><td>Show or hide the <b>Keyboard Shortcuts</b> window, which lists these</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Close a dialog</td></tr>
@@ -96,8 +183,8 @@ export default [
 
 <section id="dark-mode">
 <h2>Dark mode</h2>
-<p>The moon button at the top right of every screen switches the app to dark colours, and the sun button switches back. Invoices and PDFs always print in their normal colours.</p>
-<figure><img src="assets/img/dashboard-dark.png" alt="The Dashboard in dark mode: dark sidebar and cards, with the sun button at the top right to switch back." loading="lazy"><figcaption>The Dashboard in dark mode. The sun button at the top right switches back.</figcaption></figure>
+<p>${ui('Dark mode')} in the <a href="#gear-menu">gear menu</a> at the top right of every screen switches the app to dark colours, and ${ui('Light mode')} in the same place switches back. The same switch, <b>Dark mode</b>, is in <a href="settings.html#appearance">Settings → Appearance</a>; changing one changes the other. Invoices and PDFs always print in their normal colours. The app's own colour, the text size, compact lists and the Accessibility switches are in <a href="settings.html#appearance">Settings, Appearance</a>.</p>
+<figure><img src="assets/img/dashboard-dark.png" alt="The Dashboard in dark mode: dark sidebar and cards." loading="lazy"><figcaption>The Dashboard in dark mode.</figcaption></figure>
 </section>
 
 <section id="install-as-app">
@@ -187,7 +274,7 @@ export default [
   <li><strong>Windows, v1.10.81 or newer:</strong> click ${ui('Install')} or ${ui('Open App')} again, with the internet on. The app fetches a current Node.js into its own folder by itself (about 30 MB, once) and leaves your other Node.js alone.</li>
   <li><strong>Windows, older version:</strong> install Node.js LTS from <a href="https://nodejs.org">nodejs.org</a>, delete the <code>_system\\node_modules</code> folder (the <code>_system</code> folder is hidden: in File Explorer, <b>View → Show → Hidden items</b>), and click ${ui('Install')} again.</li>
   <li><strong>Mac:</strong> install the LTS <b>macOS Installer (.pkg)</b> from <a href="https://nodejs.org/en/download">nodejs.org</a>, or run <code>brew install node@20</code>, then open the launcher again. See <a href="install-mac.html#node">Part 1: Install Node.js</a>.</li>
-  <li><strong>Linux or NAS:</strong> install Node.js 20 with the commands in <a href="install-linux.html#node">Step 1: Install Node.js 20</a> (the window also prints the command for your system), then start the app again.</li>
+  <li><strong>Linux or NAS:</strong> install Node.js 26 with the commands in <a href="install-linux.html#node">Step 1: Install Node.js 26</a> (the window also prints the command for your system), then start the app again.</li>
 </ol>
 <p>Only the <code>node_modules</code> folder may be deleted. Never delete the <code>data</code> folder.</p>
 </section>
@@ -206,6 +293,7 @@ export default [
   <li>If it does not open, close the black window and click ${ui('Open App')} again. From v1.10.81 this also finishes an install that an update left half done.</li>
   <li>If the window shows a <strong>PROBLEM:</strong> above that line, the entries under <a href="#install-failed">The install stopped with an error</a> say what to do.</li>
   <li>Still nothing? The reason is written in the <code>errors.log</code> file in the data folder, on a line with <b>Failed to start server</b>. Send it with your <a href="#report-problem">report</a>.</li>
+  <li>From v1.10.90 the window says at once when the app's engine stopped while starting, with what to try and details for a report (the Windows app has a <b>Copy these details</b> button). The same details are saved in <code>startup-problem.txt</code> in the data folder, and what the engine printed in <code>startup.log</code> and <code>startup-errors.log</code>. Send those files.</li>
 </ol>
 </section>
 
@@ -219,6 +307,7 @@ export default [
   <li>Try what failed again.</li>
 </ol>
 <p>You never need to type the address yourself. If it keeps stopping, see <a href="#port-in-use">Port is busy</a> and the <a href="#problem-log">Problem log</a>.</p>
+<p><b>Stays on "Starting... this page will open automatically" on a computer with no internet (versions before v1.10.90).</b> The Windows Setup could not download Microsoft's WebView2 Runtime, so the app opened in the computer's own Microsoft Edge, which never updated and is too old for the app's start-up check. Install version 1.10.90 or later, or install WebView2 without internet: on a computer with internet open <a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft's WebView2 page</a>, download the <b>Evergreen Standalone Installer</b> (x64), copy it over with a USB stick, run it, then open Free GST Billing again. Your books are not touched.</p>
 </section>
 
 <section id="port-in-use">
@@ -228,7 +317,7 @@ export default [
 <ol>
   <li>Always open the app with its <b>Free GST Billing</b> icon (or the launcher's ${ui('Open App')}), not a bookmark of <code>localhost:47371</code>, which may now be the other program.</li>
   <li>If the launcher says it has not answered, close it and click ${ui('Open App')} once more: it reads the new port.</li>
-  <li>The <a href="control-panel.html#about">Control Panel</a> shows the port the app is using.</li>
+  <li><a href="settings.html#updates">Settings → App &amp; updates</a> shows the port the app is using, under <b>Technical details (for support)</b>.</li>
   <li>Two copies of the app on one computer? Keep using the one with your invoices; see <a href="#already-installed">Already installed</a>.</li>
 </ol>
 </section>
@@ -237,13 +326,21 @@ export default [
 <h3>PIN problems: "Wrong PIN" or a forgotten PIN</h3>
 <p>You may see: <strong>"Wrong PIN. Try again."</strong>, <strong>"Too many wrong tries. Wait 30 seconds and try again."</strong> (after 5 wrong PINs in a row), <strong>"Could not check the PIN. Is the app still running?"</strong>, or in Settings <strong>"Current PIN is wrong"</strong>, <strong>"The two PINs do not match"</strong>, <strong>"The PIN must be 6 digits"</strong> (or 8).</p>
 <p>The <a href="settings.html#lock">PIN lock</a> asks for the PIN once per browser tab. "Could not check the PIN" means the app is not running: see <a href="#cannot-connect">Failed to fetch</a>.</p>
-<p><b>Forgot the PIN?</b> It can be removed on this computer without losing anything:</p>
+<p><b>Forgot the PIN?</b> It can be removed on the computer where the app is installed, without losing anything. The lock screen shows these steps with the exact folder: click ${ui('Forgot PIN?')}.</p>
 <ol>
-  <li>Open the <b>Free-GST-Billing</b> folder, the one with the launcher in it.</li>
-  <li>Make a new empty file there named <code>RESET-PIN</code>. On Windows: right-click an empty space, ${ui('New')} → ${ui('Text Document')}, and name it <code>RESET-PIN</code> (<code>RESET-PIN.txt</code> also works). On a Mac or Linux, in the Terminal: <code>touch ~/Free-GST-Billing/RESET-PIN</code> (change the path if your folder is elsewhere).</li>
-  <li>Reload the app's page. The PIN is removed and the file deleted by itself. Your invoices are not touched.</li>
-  <li>Set a new PIN in <a href="settings.html#lock">Settings</a> if you want one.</li>
+  <li><b>Open the folder.</b> Click ${ui('Open the folder')} on the lock screen, or copy the path it shows (${ui('Copy the path')}) into the address bar of File Explorer or Finder. Where it usually is:
+    <ul>
+      <li><b>Windows Setup:</b> your books folder, by default <code>C:\Users\&lt;your name&gt;\Free GST Billing</code> (or the folder you chose when installing).</li>
+      <li><b>ZIP or the one-line install on Windows:</b> the <b>Free GST Billing</b> folder with the launcher in it (one-line install: <code>%LOCALAPPDATA%\Programs\Free GST Billing</code>).</li>
+      <li><b>Apple Mac (Terminal line):</b> <code>~/Applications/Free GST Billing</code>.</li>
+      <li><b>Linux .deb or AppImage:</b> <code>~/.local/share/free-gst-billing-data</code>.</li>
+      <li><b>Docker / NAS:</b> one line does it: <code>docker exec free-gst-billing touch /data/RESET-PIN</code>.</li>
+    </ul></li>
+  <li><b>Make an empty file named RESET-PIN there.</b> On Windows: right-click an empty space, ${ui('New')} → ${ui('Text Document')}, name it <code>RESET-PIN</code> and press Enter; if Windows asks about changing the file name extension, click ${ui('Yes')} (<code>RESET-PIN.txt</code> also works). On a Mac or Linux the lock screen shows a Terminal line with ${ui('Copy the line')}: paste it in Terminal and press Return.</li>
+  <li><b>Back to the app.</b> Click ${ui('I made the file: open the app')} (or reload the page). The PIN is removed and the file deleted by itself. Your invoices are not touched.</li>
+  <li><b>A new PIN.</b> Set one in <a href="settings.html#lock">Settings</a> if you want. Phone and tablet access stays off until a PIN is set again.</li>
 </ol>
+<p>On a paired phone or tablet these steps are not shown: do them on the computer.</p>
 </section>
 
 <section id="updating">
@@ -253,22 +350,23 @@ export default [
 
 <section id="update-failed">
 <h3>An update went wrong</h3>
-<p>You may see: <strong>"Update failed — ..."</strong> in the app, <strong>"ERROR: could not reach GitHub. Are you online?"</strong>, <strong>"Could not check for updates. Check internet connection."</strong>, or <strong>"The new version is in place, but it is not ready to run yet"</strong>.</p>
+<p>You may see: <strong>"The update did not finish"</strong> in the app's update window, <strong>"ERROR: could not reach GitHub. Are you online?"</strong>, <strong>"Could not check for updates. Check internet connection."</strong>, or <strong>"The new version is in place, but it is not ready to run yet"</strong>.</p>
 <p>Your data folder is never changed by an update, and a backup was saved in <code>Documents\\FreeGSTBill Backups</code> before it started.</p>
 <ol>
   <li>Check the internet, then run the update again. This fixes most problems.</li>
   <li>If the window showed a <strong>PROBLEM:</strong>, fix that first (see <a href="#install-failed">The install stopped with an error</a>), then click ${ui('Open App')}: it finishes the install by itself.</li>
   <li>If it still fails, update by hand with the ZIP: see <a href="update.html#windows">Windows: other ways</a>.</li>
 </ol>
+<p>No internet on this computer? Use <a href="settings.html#update-from-file">Update from a file</a> with the Setup or ZIP downloaded on another computer.</p>
 </section>
 
 <section id="update-not-showing">
 <h3>"Update complete", but the old version is still there</h3>
-<p>You may see: <strong>"[OK] Update complete! Restart the app (Stop Server -> Open App) to run the new version."</strong> or <strong>"Update finished. Reload the page to use the new version."</strong></p>
+<p>You may see: <strong>"[OK] Update complete! Restart the app (Stop Server -> Open App) to run the new version."</strong> (the launcher's update) or <strong>"The new version is in place, but the app could not restart by itself."</strong> (the app's update window).</p>
 <p>The new files are in place, but the running app or your browser still has the old version.</p>
 <ol>
   <li>Press <kbd>Ctrl</kbd> + <kbd>F5</kbd> (Mac: <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>).</li>
-  <li>Still the old number at the bottom of the Dashboard? Stop the app (launcher, ${ui('More options')} → ${ui('Stop the app')}, or ${ui('Stop Server')} in the Control Panel), then click ${ui('Open App')}.</li>
+  <li>Still the old number at the bottom of the Dashboard? Stop the app (launcher, ${ui('More options')} → ${ui('Stop the app')}, or ${ui('Stop Server')} in Settings → App &amp; updates), then click ${ui('Open App')}.</li>
   <li>If the app does not start after that, see <a href="#not-answered">The server has not answered</a>.</li>
 </ol>
 </section>
@@ -285,13 +383,13 @@ export default [
 
 <section id="scripts-not-found">
 <h3>"Update and backup scripts not found" or "Not available here"</h3>
-<p>You may see: <strong>"Update and backup scripts not found."</strong> in the Control Panel, buttons that say <b>Not available here</b>, or <strong>"Not available here: the script for this action is not in the app folder. Download the latest ZIP to get it."</strong></p>
-<p>The Control Panel runs scripts that come with the downloaded ZIP, and they are not in this copy. On Mac and Linux only Update and Backup have scripts, so Restore, Move and Stop always say Not available here.</p>
+<p>You may see: <strong>"Update and backup scripts not found."</strong> in Settings → App &amp; updates, buttons that say <b>Not available here</b>, or <strong>"Not available here: the script for this action is not in the app folder. Download the latest ZIP to get it."</strong></p>
+<p>Those buttons run scripts that come with the downloaded ZIP, and they are not in this copy. On Mac and Linux only Update and Backup have scripts, so Restore, Move and Stop always say Not available here.</p>
 <ol>
   <li>Update with the launcher's ${ui('More options')} → ${ui('Update to the latest version')}, or by hand with the <a href="update.html">downloaded ZIP</a>.</li>
   <li>For your data in the meantime, use <a href="backup.html#export-import">Export Backup</a> in Settings.</li>
 </ol>
-<p>More in <a href="control-panel.html#scripts-missing">"Update and backup scripts not found"</a>.</p>
+<p>More in <a href="settings.html#scripts-missing">"Update and backup scripts not found"</a>.</p>
 </section>
 
 <section id="saving">
@@ -326,10 +424,10 @@ export default [
 <p>Usually after <i>Failed to save</i>, <i>Restore failed:</i> or <i>Import failed:</i>.</p>
 <p>Something you saved was bigger than the app accepts in one go: up to 5 MB for an everyday save, up to 500 MB for restoring a backup file. The usual cause is a very large logo, signature or stamp picture, because every invoice keeps a copy of your business details with their pictures.</p>
 <ol>
-  <li>Make the picture smaller, ideally under 500 KB: crop it to just the logo or signature, or save it as a JPG. A free site such as tinypng.com can shrink it.</li>
+  <li>Update the app: from v1.10.90 every picture is made small enough by the app, and big pictures saved earlier are made smaller once. On an older version, make the picture smaller (under 500 KB, for example a JPG cropped close).</li>
   <li>Upload the smaller picture in <a href="settings.html#branding">Settings</a> and save.</li>
   <li>Try what failed again.</li>
-  <li>For a backup file over 500 MB, restore a daily backup from <b>Settings, Backup Management</b>, or the ZIP with ${ui('Choose Backup ZIP')} in the <a href="control-panel.html#actions">Control Panel</a>.</li>
+  <li>For a backup file over 500 MB, restore a daily backup from <b>Settings, Data &amp; Backups, Backups</b>, or the ZIP with ${ui('Choose Backup ZIP')} under <a href="backup.html#backup-zip">Backup file (ZIP)</a>.</li>
 </ol>
 </section>
 
@@ -341,6 +439,16 @@ export default [
   <li>Free some space: empty the Recycle Bin (Mac: Bin), delete old downloads and videos you do not need.</li>
   <li>Backups you have already copied somewhere else can be deleted from <code>Documents\\FreeGSTBill Backups</code>.</li>
   <li>Try again.</li>
+</ol>
+</section>
+
+<section id="list-too-big">
+<h3>"Invalid string length": invoices, Cash book or Dashboard do not open</h3>
+<p>You may see: <strong>"Internal server error (RangeError: Invalid string length)"</strong> on a screen that lists invoices.</p>
+<p>Before v1.10.90 every saved invoice kept its own full copy of the business logo, signature and stamp. With a big picture and many invoices, the list became too long to send. Nothing is lost.</p>
+<ol>
+  <li>Update the app (<b>Settings, Updates, Update now</b>). From v1.10.90 each picture is kept once, and the app fixes saved invoices by itself the first time it opens. This can take a minute with big books.</li>
+  <li>If Settings does not open, <a href="#report-problem">report the problem</a> and you will get a small fix script.</li>
 </ol>
 </section>
 
@@ -396,21 +504,21 @@ export default [
 </section>
 
 <section id="pdf-file-in-use">
-<h3>"Its PDF in Saved Invoices could not be updated"</h3>
-<p>You may see: <strong>"Invoice saved, but its PDF in Saved Invoices could not be updated. Use Save PDF."</strong> or <strong>"A saved PDF could not be marked CANCELLED. Close the PDF if it is open, then cancel again."</strong></p>
-<p>The invoice itself is saved. Only its PDF copy could not be replaced, usually because that PDF is open in a PDF reader.</p>
+<h3>"A saved PDF could not be marked CANCELLED" or "could not be saved"</h3>
+<p>You may see: <strong>"A saved PDF could not be marked CANCELLED. Close the PDF if it is open, then cancel again."</strong>, <strong>"A copy in Saved Invoices could not be saved."</strong> or <strong>"Invoice saved, but its PDF in Saved Invoices could not be updated. Use Download PDF."</strong></p>
+<p>The invoice itself is cancelled or saved, and the PDF you downloaded is fine. Only its copy in the <code>Saved Invoices</code> folder (<a href="invoices.html#pdf-copies">Keeping a copy of every PDF</a>) could not be changed, usually because that PDF is open in a PDF reader.</p>
 <ol>
   <li>Close the PDF in Adobe Reader, Edge or your browser.</li>
-  <li>Click ${ui('Save PDF')} again, or repeat the cancel or undo.</li>
+  <li>Repeat the cancel or undo, or download the PDF again.</li>
 </ol>
 </section>
 
 <section id="missing-on-pdf">
 <h3>Something is missing from the PDF</h3>
 <ul>
-  <li><strong>Logo, signature or stamp</strong>: check it is uploaded and saved in <a href="settings.html#branding">Settings</a>, and ticked under Customize.</li>
-  <li><strong>UPI QR code</strong>: needs a UPI ID on the account, a rupee invoice, and <b>UPI QR</b> ticked under Customize.</li>
-  <li><strong>Bank details or PAN</strong>: tick <b>Bank details</b> under Customize; the account needs a bank name.</li>
+  <li><strong>Logo, signature or stamp</strong>: check it is uploaded and saved in <a href="settings.html#branding">Settings</a>, and ticked under Customise.</li>
+  <li><strong>UPI QR code</strong>: needs a UPI ID on the account, a rupee invoice, and <b>UPI QR</b> ticked under Customise.</li>
+  <li><strong>Bank details or PAN</strong>: tick <b>Bank details</b> under Customise; the account needs a bank name.</li>
   <li><strong>Anything on a receipt printer</strong>: receipts leave some things out on purpose. See <a href="thermal-printing.html#not-on-receipts">What a receipt leaves out</a>.</li>
 </ul>
 </section>
@@ -420,7 +528,7 @@ export default [
 <p>You may see: <strong>"This doesn't look like an image"</strong>, <strong>"Image is ... MB — over the 5MB cap"</strong>, <strong>"Image too large (max 2MB)"</strong>, <strong>"Image too large (max 3MB)"</strong>, <strong>"Image must be under 500KB"</strong>, or <strong>"Could not decode this image"</strong>.</p>
 <ol>
   <li>Use a PNG or JPG. An iPhone photo (HEIC) must be turned into a JPEG first: share it to Files as a JPEG, or on the iPhone set <b>Settings → Camera → Formats → Most Compatible</b> for new photos.</li>
-  <li>Make it smaller, ideally under 500 KB: crop it or shrink it with a free site such as tinypng.com.</li>
+  <li>On v1.10.89 or earlier, update the app: from v1.10.90 a picture of any size is made smaller by the app itself.</li>
   <li>Upload it again.</li>
 </ol>
 </section>
@@ -446,7 +554,7 @@ export default [
 <p>You may see: <strong>"Set your business State in Settings — required for correct CGST/SGST vs IGST split."</strong> or <strong>"Set your GSTIN in Settings first"</strong> (E-Way Bill).</p>
 <p>The app needs your state to choose CGST + SGST or IGST, and your GSTIN for E-Way Bill files.</p>
 <ol>
-  <li>Open <a href="settings.html#company-details">Settings, Company Details</a>.</li>
+  <li>Open <a href="settings.html#company-details">Settings, Business details</a>.</li>
   <li>Fill in <b>State</b> (and <b>GSTIN</b>, which fills the state in), and save.</li>
   <li>Go back to the invoice; the tax is worked out again.</li>
 </ol>
@@ -454,7 +562,7 @@ export default [
 
 <section id="no-tax">
 <h3>No GST is charged at all</h3>
-<p><b>Charge GST on this invoice</b> (group <b>Tax</b>) is probably turned off under ${ui('Customize')}. Turning it off removes GST from the invoice, and your choice carries over to new invoices. Tick it again. Bills of supply and delivery challans never charge GST.</p>
+<p><b>Charge GST on this invoice</b> (group <b>Tax</b>) is probably turned off under ${ui('Customise')}. Turning it off removes GST from the invoice, and your choice carries over to new invoices. Tick it again. Bills of supply and delivery challans never charge GST.</p>
 </section>
 
 <section id="gstr1-blocked">
@@ -491,7 +599,7 @@ export default [
 
 <section id="gst-labels">
 <h3>It says VAT instead of GST, or the other way round</h3>
-<p>Change <a href="settings.html#region">Region</a> in Settings, and check your country in Company Details. Tax names follow the seller's country.</p>
+<p>Change <a href="settings.html#region">Region</a> in Settings, and check your country in Business details. Tax names follow the seller's country.</p>
 </section>
 
 <section id="backups">
@@ -501,26 +609,45 @@ export default [
 
 <section id="restore-failed">
 <h3>A backup or restore failed</h3>
-<p>You may see: <strong>"This file doesn't look like a Free GST Billing backup."</strong>, <strong>"Could not read the file"</strong>, <strong>"Import failed: ..."</strong>, <strong>"Restore failed: ..."</strong>, <strong>"Backup failed: ..."</strong> or <strong>"No data folder found - nothing to back up."</strong></p>
+<p>You may see: <strong>"This file doesn't look like a Free GST Billing backup."</strong>, <strong>"Could not read the file"</strong>, <strong>"Import failed: ..."</strong>, <strong>"Restore failed: ..."</strong>, <strong>"Backup failed: ..."</strong> or <strong>"No data folder found - nothing to back up."</strong>, <strong>"This ZIP has another ZIP inside it, not the books."</strong> or <strong>"This ZIP does not look like a Free GST Billing backup."</strong></p>
 <p>A restore saves what you have now first, so a failed one changes nothing.</p>
 <ol>
   <li>Read the end of the message: <a href="#cannot-connect">Failed to fetch</a>, <a href="#payload-too-large">Request body too large</a>, <a href="#disk-full">disk full</a> and <a href="#no-permission">permission</a> each have their own entry.</li>
-  <li>For <b>Import Backup</b>, choose the <code>freegstbill-backup-<i>date</i>.json</code> file saved by Export Backup. A ZIP from the launcher or Control Panel is restored with ${ui('Choose Backup ZIP')} in the <a href="control-panel.html#actions">Control Panel</a> instead.</li>
-  <li>Try another day from <b>Settings, Backup Management</b>.</li>
+  <li>For <b>Import Backup</b>, choose the <code>freegstbill-backup-<i>date</i>.json</code> file saved by Export Backup. A ZIP from the launcher or ${ui('Create Backup')} is restored with ${ui('Choose Backup ZIP')} under <a href="backup.html#backup-zip">Backup file (ZIP)</a> instead.</li>
+  <li><b>Backup from Google Drive?</b> Download the backup file itself, not the folder: Drive puts a folder download into a new ZIP. If you already have that ZIP, unzip it and choose the <code>backup-<i>date</i>.zip</code> inside it.</li>
+  <li><b>The button stays on "Restoring…"?</b> The window to choose the ZIP is open behind the app. Find <b>Select a Free GST Billing backup ZIP</b> on the taskbar.</li>
+  <li>Try another day from <b>Settings, Data &amp; Backups, Backups</b>.</li>
 </ol>
 <p>See <a href="backup.html">Backups and updates</a>.</p>
 </section>
 
 <section id="backup-folder">
 <h3>"Cannot write to that folder" (backup copy folder)</h3>
-<p>You may see: <strong>"Give the full folder path, for example D:\\Backups"</strong>, <strong>"Choose a folder outside the app's data folder."</strong>, <strong>"Cannot write to that folder: ..."</strong>, or <strong>"Folder saved, but copying today's backup failed: ..."</strong>.</p>
+<p>You may see: <strong>"Give the full folder path, for example D:\\Backups"</strong>, <strong>"Choose a folder outside the app's data folder."</strong>, <strong>"Cannot write to that folder: ..."</strong>, <strong>"That folder is in a temporary folder, which Windows can empty without asking."</strong>, <strong>"Folder saved, but copying today's backup failed: ..."</strong> or, for a company's own folder, <strong>"Folder saved, but today's backup failed: ..."</strong> and <strong>"The last backup of this company failed (...)"</strong>.</p>
 <ol>
   <li>Type the whole path, starting with the drive letter, such as <code>D:\\FreeGSTBill</code>; on a Mac or Linux, a path starting with <code>/</code>.</li>
   <li>Choose a folder outside the app's own folder.</li>
   <li>For a USB disk, plug it in first. Settings says when a copy fails.</li>
   <li>For a permission code such as <code>EACCES</code>, choose a folder in your own Documents or another drive.</li>
+  <li>A temporary folder (Temp, a ZIP opened without extracting it, the Recycle Bin, the browser's temporary files) is refused: Windows can empty it. Pick a folder in Documents or on another drive; ${ui('Browse')} opens a folder window.</li>
 </ol>
-<p>See <a href="backup.html#backup-copy">Keeping a copy somewhere else</a>.</p>
+<p>See <a href="backup.html#backup-copy">Keeping a copy somewhere else</a> and <a href="backup.html#company-folder">A backup folder for each company</a>.</p>
+</section>
+
+<section id="temp-folder">
+<h3>"Your books are in a temporary folder, which Windows can empty"</h3>
+<p>You may see this red banner at the top of every screen, from version 1.10.90, or <strong>"A backup folder is in a folder that Windows can empty"</strong>.</p>
+<p>The app found your books in a folder Windows clears by itself: the Temp folder (<code>AppData\\Local\\Temp</code>), a ZIP that was opened without extracting it (Windows unpacks it into Temp), the Recycle Bin or the browser's temporary files. Nothing is lost yet, but the next clean-up can delete every invoice. Move the books now.</p>
+<p><b>ZIP version</b> (most often: the app was started from inside the ZIP):</p>
+<ol>
+  <li>In the app, open Settings, ${ui('Data &amp; Backups')} and click ${ui('Create Backup')} under <a href="backup.html#backup-zip">Backup file (ZIP)</a>. The ZIP goes to <code>Documents\\FreeGSTBill Backups</code>, outside Temp. (Mac and Linux: use ${ui('Export Backup…')} instead.)</li>
+  <li>Close the app. Right-click the ZIP you downloaded, choose ${ui('Extract All…')} and extract the whole ZIP to a folder such as Documents. See <a href="install.html#extract-first">Unzip (extract) it</a>.</li>
+  <li>Open the launcher in the extracted folder and install or open the app.</li>
+  <li>In the new copy, Settings, ${ui('Data &amp; Backups')}: ${ui('Choose Backup ZIP')} under <a href="backup.html#restore">Restore Backup</a>, and pick the ZIP from step 1 (or ${ui('Import Backup…')} for the exported file).</li>
+</ol>
+<p><b>Windows Setup version:</b> first make the backup ZIP as in step 1. Then run <code>Free-GST-Billing-Windows-Setup.exe</code> again; when it asks where your books are, choose to copy them to <code>Documents\\Free GST Billing</code>, or pick another folder that is not Temp. If your invoices are not there afterwards, restore the ZIP with ${ui('Choose Backup ZIP')}.</p>
+<p><b>A backup folder:</b> in Settings, ${ui('Data &amp; Backups')}, choose another folder for the backup copy (Backups card) or the company (<a href="backup.html#where-data-lives">Where your data is</a>).</p>
+<p>${ui('Remind me later')} hides the banner until the app is opened again. It comes back each time until the books are moved.</p>
 </section>
 
 <section id="google-drive">
@@ -540,12 +667,12 @@ export default [
 <p>One saved file was damaged, by a power cut, a disk error or editing it by hand. The app skips it so everything else still opens.</p>
 <ol>
   <li>Note the file name in the line (for example <code>bills/INV_0007.json</code>).</li>
-  <li>Open the data folder: ${ui('Open Data Folder')} in the <a href="control-panel.html#actions">Control Panel</a>.</li>
+  <li>Open the data folder: ${ui('Open Data Folder')} under <a href="backup.html#backup-zip">Settings → Data &amp; Backups → Backup file (ZIP)</a>.</li>
   <li>Open <code>backups</code>, then the newest date folder, then the same subfolder (<code>bills</code>). Copy that file.</li>
   <li>Paste it into the same subfolder of the data folder, replacing the damaged one, and reload the page.</li>
   <li>No good copy there? Look in the ZIPs in <code>Documents\\FreeGSTBill Backups</code>, or move the damaged file to your Desktop (everything else keeps working) and <a href="#report-problem">send it to us</a>.</li>
 </ol>
-<p>Restoring a whole day from <b>Settings, Backup Management</b> also works, but it puts all your data back to that day. See <a href="backup.html#automatic-backups">Automatic daily backups</a>.</p>
+<p>Restoring a whole day from <b>Settings, Data &amp; Backups, Backups</b> also works, but it puts all your data back to that day. See <a href="backup.html#automatic-backups">Automatic daily backups</a>.</p>
 </section>
 
 <section id="mac">
@@ -592,6 +719,19 @@ export default [
 <p>After <strong>"[OK] Update complete"</strong>, restart the app (or its Docker container or service).</p>
 </section>
 
+<section id="report-a-problem">
+<h2>Report a problem</h2>
+<p>Something not working? Click the gear at the top right, then ${ui('Report a problem')} (from version 1.10.90). A small window opens.</p>
+<ol>
+  <li><b>What happened?</b> Type what you did, step by step, and what you saw. Copy any error message exactly.</li>
+  <li><b>Read the details.</b> Under the box the app adds what helps fix it: the app version, how it was installed (Windows Setup, ZIP, Linux, Docker), the Windows version and processor, your browser and its version, the screen size, the <a href="#problem-log">Problem log</a>, and the last lines of the app's own logs (<code>errors.log</code>, and <code>startup-problem.txt</code> and <code>startup-errors.log</code> when the app had trouble starting). This text is exactly what will be sent.</li>
+  <li><b>Send it.</b> ${ui('Open GitHub issue')} opens GitHub's <a href="${SITE.repo}/issues/new?template=bug_report.yml">Report a problem</a> form with everything filled in; check it and submit (this needs a free GitHub account). ${ui('Copy details')} copies the text instead, for an email to <a href="mailto:contact@dicecodes.com">contact@dicecodes.com</a> or a WhatsApp message.</li>
+</ol>
+<p><b>Private details are taken out first</b>, from every line: your folder names and the computer's name (they become <code>&lt;books&gt;</code>, <code>&lt;app&gt;</code>, <code>&lt;user&gt;</code>, <code>&lt;pc&gt;</code> or <code>&lt;folder&gt;</code>), GSTIN, PAN, IFSC, phone numbers, email addresses, UPI IDs and bank account numbers. What you type in the box is checked the same way, but a client's name is not: leave names out. Nothing leaves the computer until you click a button.</p>
+<p>When the details are too long for a link, ${ui('Open GitHub issue')} puts them on the clipboard and the form says <i>The details are on the clipboard: paste them here</i>: click in the box and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</p>
+<p>On a paired phone or tablet the window works the same and adds the phone's browser and screen.</p>
+</section>
+
 <section id="problem-log">
 <h2>Problem log and reporting a problem</h2>
 <p>The app keeps a list of recent problems on this computer: a save that failed, a screen that went wrong, the app server not answering. Open <b>Support &amp; About</b> in the sidebar and scroll to the <b>Problem log</b> card. Use it when something did not work and you want to know why, or when you want to send the details to get it fixed.</p>
@@ -620,7 +760,7 @@ export default [
   <li>Add what you did just before it happened, check the text, and submit. This needs a free GitHub account.</li>
 </ol>
 <p>Reporting without the Problem log: the form asks for the version (bottom of the Dashboard, or <b>Settings, App Updates</b>), your computer, what you did and what you saw, and a screenshot (hide your GSTIN and bank details). If the app does not start, add what <code>node -v</code> and <code>npm -v</code> show in Command Prompt; see <a href="terminal.html#windows">Using the Terminal</a>.</p>
-<p>Problems are fixed in the <a href="support.html#weekly">Saturday update</a>, and anything urgent, such as the app not opening, straight away. For a new feature use <a href="${SITE.repo}/issues/new?template=feature_request.yml">Ask for a feature</a>.</p>
+<p>Problems are fixed in the <a href="support.html#weekly">weekly update</a>, and anything urgent, such as the app not opening, straight away. For a new feature use <a href="${SITE.repo}/issues/new?template=feature_request.yml">Ask for a feature</a>.</p>
 </section>
 
 <section id="copy-details">
@@ -690,7 +830,7 @@ export default [
 
 <section id="multi-user">
 <h2>Several people, or several computers</h2>
-<p>There are no user accounts or roles (an optional <a href="settings.html#lock">PIN</a> can lock the screen). Phones and tablets on the same Wi-Fi can be paired to use the app (<a href="phone.html">Use on a phone or tablet</a>), but not other computers. One computer holds the books; see <a href="backup.html#move-pc">moving to a new computer</a>. Hosting it online (Railway, Render, a server) is not supported yet; see <a href="security.html#host-online">why</a>.</p>
+<p>There are no online accounts. An optional <a href="settings.html#lock">PIN</a> locks the screen, and <a href="settings.html#staff-logins">Staff logins</a> give each staff member their own PIN with only what you tick. Phones and tablets on the same Wi-Fi can be paired to use the app (<a href="phone.html">Use on a phone or tablet</a>), but not other computers. One computer holds the books; see <a href="backup.html#move-pc">moving to a new computer</a>. Hosting it online (Railway, Render, a server) is not supported yet; see <a href="security.html#host-online">why</a>.</p>
 </section>
 
 <section id="income-tax-limits">
@@ -700,7 +840,7 @@ export default [
 
 <section id="stock-limits">
 <h2>Stock</h2>
-<p>Stock is one count per product, in its own unit (a <a href="products.html#alternate-units">second unit</a> such as a box is counted in it). There are no batches, expiry dates or warehouses; serial numbers are written on purchase bill lines and can be looked up in <a href="reports.html#product-filters">Product Performance</a>, but stock is not counted per serial. Stock is valued at purchase price in <a href="reports.html#stock">Reports, Stock</a>.</p>
+<p>Stock is one count per product, in its own unit (a <a href="products.html#alternate-units">second unit</a> such as a box is counted in it). There are no warehouses. Batches with expiry dates can be kept for chosen products (<a href="products.html#batches">Batch numbers and expiry dates</a>), counted from the bills, with no free goods schemes; serial numbers are written on purchase bill lines and can be looked up in <a href="reports.html#product-filters">Product Performance</a>, but stock is not counted per serial. Stock is valued at purchase price in <a href="reports.html#stock">Reports, Stock</a>.</p>
 </section>
 `,
 },

@@ -5,6 +5,7 @@ import { debitNoteTotals } from '../utils/debitNotes';
 import { formatCurrency } from '../utils';
 import { getPrintSettings } from '../utils/printSettings';
 import HelpButton from './HelpButton';
+import PageHeader from './PageHeader';
 
 // v1.10.31 — Parse the user's chosen PDF accent (hex like "#1e40af") into
 // a [r, g, b] tuple for jsPDF's setFillColor / setDrawColor. Falls back to
@@ -45,6 +46,7 @@ import {
 } from '../utils/itr.js';
 import { getFinancialYearLabel, belongsToProfile, isCancelledBill, salesSign, localToday, parseLocalDate } from '../utils';
 import { billInInr } from '../utils/fx';
+import { withPdfText } from '../utils/pdfText';
 
 // Business income is counted without GST (GST collected is not income, and GST
 // paid comes back as credit), in rupees only, from real sales: a quote or a
@@ -240,20 +242,20 @@ export default function IncomeTax() {
 
   return (
     <div className="dashboard-container">
-      <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div>
-            <h1 className="page-title">Income Tax Helper <HelpButton title="Income tax — how to use" doc="income-tax" size={16} /></h1>
-            <p className="page-subtitle">{yearLabel(fy)}: Old vs New Regime, bank-statement import, ITR summary</p>
-          </div>
-          <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
+      {/* v1.10.86 - in the top bar; the Year box sits by the title. */}
+      <PageHeader
+        title="Income Tax Helper"
+        help={{ title: 'Income tax — how to use', doc: 'income-tax' }}
+        subtitle={`${yearLabel(fy)}: Old vs New Regime, bank-statement import, ITR summary`}
+        extras={(
+          <label className="page-bar-field">
             Year
-            <select className="form-input" style={{ width: 'auto' }} value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Which year the figures are for">
+            <select className="filter-select" value={fy} onChange={(e) => setFy(e.target.value)} aria-label="Which year the figures are for">
               {TAX_YEARS.map((y) => <option key={y} value={y}>{yearLabel(y)}</option>)}
             </select>
           </label>
-        </div>
-      </div>
+        )}
+      />
 
       {/* v1.10.53 — The slab tables in utils/itr.js only go up to the FY
           named by CURRENT_FY. When the real financial year has moved past
@@ -291,7 +293,7 @@ export default function IncomeTax() {
 
       {/* Sub-tab strip */}
       <div className="glass-panel" style={{ padding: '0.5rem', marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {TABS.map(t => (
             <button key={t.key}
               className={`btn ${tab === t.key ? 'btn-primary' : 'btn-secondary'}`}
@@ -419,7 +421,7 @@ function PresumptiveTab({ presumptiveInputs, setPresumptiveInputs, presumptive, 
             <button key={opt.key}
               className={`btn ${presumptiveInputs.section === opt.key ? 'btn-primary' : 'btn-secondary'}`}
               style={{ fontSize: '0.8rem', padding: '0.5rem', flexDirection: 'column', alignItems: 'stretch' }}
-              onClick={() => set({ section: opt.key })}>
+              onClick={() => set({ section: opt.key })} title={`Work out presumptive income under ${opt.label}`}>
               <strong>{opt.label}</strong>
               <span style={{ fontSize: '0.68rem', opacity: 0.75, marginTop: 4 }}>{opt.hint}</span>
             </button>
@@ -477,7 +479,7 @@ function PresumptiveTab({ presumptiveInputs, setPresumptiveInputs, presumptive, 
             )}
 
             {presumptive.isEligible !== false && (
-              <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={onPushToCalculator}>
+              <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={onPushToCalculator} title="Fill this income into the tax calculator as business income">
                 <ChevronRight size={15} /> Use {formatCurrency(presumptive.presumptiveIncome)} as Business Income
               </button>
             )}
@@ -602,7 +604,7 @@ function AdvanceTaxTab({ advanceInputs, setAdvanceInputs, schedule, totalTax, re
                   <button className="icon-btn icon-btn-red" onClick={() => removePayment(i)} title="Remove"><X size={14} /></button>
                 </div>
               ))}
-              <button className="btn btn-secondary" style={{ fontSize: '0.78rem', marginTop: '0.5rem' }} onClick={addPayment}>
+              <button className="btn btn-secondary" style={{ fontSize: '0.78rem', marginTop: '0.5rem' }} onClick={addPayment} title="Add an advance tax payment you have made">
                 + Add payment
               </button>
             </div>
@@ -648,7 +650,7 @@ function RegimeCalculatorTab({ inputs, setInputs, comparison, onReset }) {
       <div className="glass-panel p-4">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
           <h3 className="section-title" style={{ margin: 0 }}>Your income<HelpButton title="Your income" doc="income-tax#your-income" size={16} /></h3>
-          <button className="btn btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem' }} onClick={onReset}>
+          <button className="btn btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem' }} onClick={onReset} title="Clear all the income figures and start again">
             <X size={14} /> Reset
           </button>
         </div>
@@ -712,7 +714,7 @@ function RegimeCalculatorTab({ inputs, setInputs, comparison, onReset }) {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+        <div className="regime-cards" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
           <RegimeCard title="Old Regime" result={comparison.old} highlighted={comparison.recommended === 'old'} color="#8b5cf6" />
           <RegimeCard title="New Regime" result={comparison.new} highlighted={comparison.recommended === 'new'} color="#059669" />
         </div>
@@ -847,7 +849,7 @@ function BankImportTab({ bankImport, setBankImport, onCommit }) {
             background: dragActive ? 'rgba(30, 64, 175, 0.05)' : undefined,
             cursor: 'pointer',
           }}
-          onClick={() => document.getElementById('bank-csv-input')?.click()}>
+          onClick={() => document.getElementById('bank-csv-input')?.click()} title="Pick a bank statement CSV to sort into income and spending">
           <Upload size={40} style={{ opacity: 0.5, marginBottom: '0.5rem' }} />
           <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Drop a bank-statement CSV here or click to select</p>
           <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -880,10 +882,10 @@ function BankImportTab({ bankImport, setBankImport, onCommit }) {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button className="btn btn-secondary" onClick={() => setBankImport({ bankName: '', transactions: [] })}>
+          <button className="btn btn-secondary" onClick={() => setBankImport({ bankName: '', transactions: [] })} title="Remove the imported bank statement">
             <X size={16} /> Clear
           </button>
-          <button className="btn btn-primary" onClick={() => onCommit(totals)}>
+          <button className="btn btn-primary" onClick={() => onCommit(totals)} title="Fill these totals into the tax calculator">
             <ChevronRight size={16} /> Push to Calculator
           </button>
         </div>
@@ -899,7 +901,7 @@ function BankImportTab({ bankImport, setBankImport, onCommit }) {
       </div>
 
       {/* Transactions grid */}
-      <div className="glass-panel" style={{ overflow: 'auto', maxHeight: '60vh' }}>
+      <div className="glass-panel" style={{ overflow: 'auto', maxHeight: 'calc(60vh / var(--ui-zoom, 1))' }}>
         <table className="data-table" style={{ minWidth: '900px' }}>
           <thead>
             <tr>
@@ -945,7 +947,7 @@ function SummaryTab({ bills, expenses, purchases, profile, comparison, inputs, p
   const generateITR4PDF = async () => {
     try {
       const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const doc = withPdfText(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }));
       const tax = comparison[comparison.recommended];
       // Build the ITR-4 field map from all inputs
       const rows = buildITR4FieldMap(inputs, tax, presumptive?.presumptiveIncome ? presumptive : null, inputs.deductions, profile?.pan);
@@ -1048,7 +1050,7 @@ function SummaryTab({ bills, expenses, purchases, profile, comparison, inputs, p
 
   return (
     <>
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: '1rem' }}>
+      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', marginBottom: '1rem' }}>
         <div className="stat-card">
           <div className="stat-icon stat-icon-blue"><TrendingUp size={22} /></div>
           <div><p className="stat-label">Sales excl. GST (FY {fy})</p><h2 className="stat-value">{formatCurrency(sales)}</h2></div>
@@ -1122,7 +1124,7 @@ function SummaryTab({ bills, expenses, purchases, profile, comparison, inputs, p
               One PDF with every ITR-4 field pre-computed. Copy each value into the corresponding box on incometax.gov.in — or hand the PDF to your CA.
             </p>
           </div>
-          <button className="btn btn-primary" onClick={generateITR4PDF}>
+          <button className="btn btn-primary" onClick={generateITR4PDF} title="Download a PDF with every ITR-4 figure to copy or give your CA">
             <Download size={16} /> Download ITR-4 Summary
           </button>
         </div>

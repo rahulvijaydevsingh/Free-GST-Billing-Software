@@ -120,7 +120,7 @@ export default function BarcodeLabels({ productIds, bill, debitNotes = [], title
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" style={{ maxWidth: 940, width: '96vw' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div className="modal-content" style={{ maxWidth: 940, width: 'calc(96vw / var(--ui-zoom, 1))' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
           <h3 className="section-title" style={{ margin: 0 }}>{title} <HelpButton title="Barcode labels" doc="products#barcode-labels" size={16} /></h3>
           <button type="button" className="icon-btn" onClick={onClose} title="Close" aria-label="Close"><X size={18} /></button>
@@ -193,8 +193,8 @@ export default function BarcodeLabels({ productIds, bill, debitNotes = [], title
                 {' '}In the print window choose {layout.roll ? 'your label printer, ' : ''}scale 100% (Actual size) and margins None.
               </span>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
-                <button type="button" className="btn btn-primary" onClick={print} disabled={!labels.length}><Printer size={16} /> Print</button>
+                <button type="button" className="btn btn-secondary" onClick={onClose} title="Close without printing">Close</button>
+                <button type="button" className="btn btn-primary" onClick={print} disabled={!labels.length} title={labels.length ? 'Print these barcode labels' : 'Set how many labels to print first'}><Printer size={16} /> Print</button>
               </div>
             </div>
           </>

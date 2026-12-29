@@ -186,6 +186,8 @@ export function isPcOnly(req, { headless = false } = {}) {
   // Changing or removing the PIN locks the PC's owner out / turns phone access
   // off: on the PC (on a server with no screen, the only way is a paired device).
   if (p === '/api/lock/set') return !headless;
+  // v1.10.90 (#288) - adding, changing or removing staff logins too.
+  if (p.startsWith('/api/lock/staff') && req.method !== 'GET') return !headless;
   // v1.10.85 (review) - whole-books actions stay on the PC: a backup out or in,
   // restoring or deleting a daily backup, closing / opening the books, and
   // hiding a company (on a NAS with no screen a paired device is the only way).
@@ -246,6 +248,16 @@ export function createPhoneGate({ isOn, deviceFor, names = () => [], headless = 
     if (String(req.path).startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     return next();
   };
+}
+
+// v1.10.86 - the guide page's port: the phone port + 1, or 0 (no guide page,
+// the QR code goes straight to HTTPS) when that would take the app's own port
+// or a port of its start-up range (47371-47420: it moves up when one is busy).
+export const APP_PORT_RANGE = [47371, 47420];
+export function guidePortFor(phonePort, appPort, ranges = [APP_PORT_RANGE]) {
+  const p = phonePort < 65535 ? phonePort + 1 : phonePort - 1;
+  if (p === appPort || ranges.some(([lo, hi]) => p >= lo && p <= hi)) return 0;
+  return p;
 }
 
 // The short form of the certificate's SHA-256 fingerprint shown on the PC and

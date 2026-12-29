@@ -468,7 +468,7 @@ end;
 
 procedure EnsureWebView2;
 var
-  Exe, V: String;
+  Exe, V, EdgeV: String;
   Res: TArrayOfString;
 begin
   V := '';
@@ -492,7 +492,18 @@ begin
   RunHelper('run-timed ' + Q(Exe) + ' 600 /silent /install', Res);
   if not IsTest then V := WebView2Version;
   if V <> '' then AddLog('WebView2 Runtime ' + V + ' is now installed.')
-  else AddLog('The WebView2 Runtime could not be installed (no internet?). The app opens in Edge''s app window instead; nothing else is affected.');
+  else begin
+    AddLog('The WebView2 Runtime could not be installed (no internet?). The app opens in Edge''s app window instead; nothing else is affected.');
+    { v1.10.90 (#292): a PC with no internet never updates Edge either, so the
+      app opened in an old Edge and stayed on "Starting...". Say it now, with
+      Microsoft's offline WebView2 installer as the way out. }
+    if not GetVersionNumbersString(ExpandConstant('{commonpf32}\Microsoft\Edge\Application\msedge.exe'), EdgeV) then EdgeV := 'not found';
+    AddLog('Microsoft Edge: ' + EdgeV + '.');
+    if not WizardSilent and not IsTest then
+      MsgBox('Free GST Billing is installed. Only the Microsoft WebView2 Runtime (for the app''s own window) could not be downloaded: this computer seems to have no internet.' + #13#10#13#10 +
+        'The app opens in Microsoft Edge (version: ' + EdgeV + ') instead.' + #13#10#13#10 +
+        'For the app''s own window: on a computer with internet, open https://developer.microsoft.com/microsoft-edge/webview2/ and download the "Evergreen Standalone Installer", x64. Copy it to this computer (a USB stick), run it, then open Free GST Billing again.', mbInformation, MB_OK);
+  end;
 end;
 
 { PutBack: the update did not finish - the window's files go back to their
@@ -914,7 +925,11 @@ var
   I: Integer;
   After: Integer;
 begin
-  if IsUpgrade then exit;
+  { v1.10.86 - an update says so in the window title too (see SayUpdating). }
+  if IsUpgrade then begin
+    WizardForm.Caption := 'Updating Free GST Billing';
+    exit;
+  end;
   After := wpWelcome;
   if OldCount > 1 then begin
     WhichPage := CreateInputOptionPage(wpWelcome, 'Your books', 'Free GST Billing was found more than once',
@@ -984,8 +999,37 @@ begin
   end;
 end;
 
+{ v1.10.86 - an update of the installed copy (Update Now in the app, or this
+  Setup run again over it) says "Updating", not "Installing". Inno Setup sets
+  its own captions before CurPageChanged runs, so these replace them; a new
+  install keeps Inno Setup's own words. }
+procedure SayUpdating(CurPageID: Integer);
+begin
+  case CurPageID of
+    wpReady: begin
+      WizardForm.PageNameLabel.Caption := 'Ready to update';
+      WizardForm.PageDescriptionLabel.Caption := 'Setup is ready to update Free GST Billing to version {#AppVersion}.';
+      WizardForm.ReadyLabel.Caption := 'Click Update to continue. Your books are kept as they are.';
+      WizardForm.NextButton.Caption := 'Update';
+    end;
+    wpPreparing: begin
+      WizardForm.PageNameLabel.Caption := 'Preparing to update';
+      WizardForm.PageDescriptionLabel.Caption := 'Setup is getting ready to update Free GST Billing.';
+    end;
+    wpInstalling: begin
+      WizardForm.PageNameLabel.Caption := 'Updating';
+      WizardForm.PageDescriptionLabel.Caption := 'Please wait while Setup updates Free GST Billing to version {#AppVersion}. Your books are not touched.';
+    end;
+    wpFinished: begin
+      WizardForm.FinishedHeadingLabel.Caption := 'Free GST Billing is updated';
+      WizardForm.FinishedLabel.Caption := 'Free GST Billing is now version {#AppVersion}.';
+    end;
+  end;
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if IsUpgrade then SayUpdating(CurPageID);
   if (DataPage <> nil) and (CurPageID = DataPage.ID) and (OldCount > 0) then
     DataPage.CheckListBox.ItemEnabled[1] := not (IsInside(BooksHome, OldHome) or IsInside(OldHome, BooksHome));
   { An earlier copy that opened by itself at start-up: tick the same here, once. }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Download, Printer, MessageCircle, Mail, FileText } from 'lucide-react';
-import { openWhatsAppShare } from '../utils/share';
+import { sendPdfOnWhatsApp } from '../utils/share';
 import { toast } from './Toast';
 import HelpButton from './HelpButton';
 
@@ -15,7 +15,8 @@ import HelpButton from './HelpButton';
 // Invoices list: a phone shares the PDF itself; on a PC (where a web page
 // cannot attach a file to WhatsApp or a mail) the PDF is downloaded and the
 // chat / mail opens with the message, ready to attach it.
-export default function PdfPreviewModal({ doc, fileName, title, message, phone, email, subject, onClose }) {
+// v1.10.86 - helpDoc: the help page for the ? button (the supplier statement has its own).
+export default function PdfPreviewModal({ doc, fileName, title, message, phone, email, subject, onClose, helpDoc = 'clients#statement' }) {
   const frameRef = useRef(null);
   const blob = useMemo(() => doc.output('blob'), [doc]);
   // Made and revoked in one effect: React StrictMode runs effects twice in
@@ -40,26 +41,9 @@ export default function PdfPreviewModal({ doc, fileName, title, message, phone, 
     catch { if (!window.open(url, '_blank')) download(); }
   };
 
-  // A phone (or a PC with a share sheet) gets the PDF itself.
-  const shareFile = async () => {
-    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
-    const file = new File([blob], fileName, { type: 'application/pdf' });
-    if (typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [file] })) return false;
-    try {
-      await navigator.share({ title, text: message.replace(/\*/g, ''), files: [file] });
-    } catch (e) {
-      // AbortError = the share sheet was closed: nothing else to do.
-      if (e?.name !== 'AbortError') return false;
-    }
-    return true;
-  };
-
-  const whatsApp = async () => {
-    if (await shareFile()) return;
-    openWhatsAppShare(phone, message);
-    download();
-    toast(`PDF downloaded. Drag it into the WhatsApp chat${phone ? '' : ' (choose the contact there)'} — browsers can't attach it for you.`, 'info', 7000);
-  };
+  // v1.10.86 - a phone gets the Share sheet with the PDF; the PC copies the
+  // PDF for Ctrl+V in the chat (utils/share.js sendPdfOnWhatsApp).
+  const whatsApp = () => sendPdfOnWhatsApp({ phone, toast, prepare: () => ({ blob, fileName, message }) });
 
   const mail = () => {
     // Only a plain address is used, so a stray "?" or "&" can't break the link.
@@ -75,11 +59,11 @@ export default function PdfPreviewModal({ doc, fileName, title, message, phone, 
     <div className="modal-overlay print-preview-overlay" role="dialog" aria-modal="true" aria-labelledby="pdf-preview-title"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} style={{ zIndex: 10001 }}>
       <div className="modal-content print-preview-content" onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 'min(900px, 96vw)', width: '100%', height: 'min(92vh, 92dvh)', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        style={{ maxWidth: 'min(900px, calc(96vw / var(--ui-zoom, 1)))', width: '100%', height: 'calc(min(92vh, 92dvh) / var(--ui-zoom, 1))', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.9rem 1.25rem', borderBottom: '1px solid var(--border)', background: 'var(--card-bg)' }}>
           <h3 id="pdf-preview-title" style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <FileText size={18} style={{ color: 'var(--primary)' }} /> {title}
-            <HelpButton title="Statement and Aging PDFs" doc="clients#statement" size={16} />
+            <HelpButton title="Statement and Aging PDFs" doc={helpDoc} size={16} />
           </h3>
           <button type="button" className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close"><X size={18} /></button>
         </div>
@@ -87,8 +71,8 @@ export default function PdfPreviewModal({ doc, fileName, title, message, phone, 
         <div style={{ padding: '0.85rem 1.25rem', borderTop: '1px solid var(--border)', background: 'var(--card-bg)', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-secondary" style={btn} onClick={whatsApp} title="Send on WhatsApp"><MessageCircle size={15} /> WhatsApp</button>
           <button type="button" className="btn btn-secondary" style={btn} onClick={mail} title="Send by email"><Mail size={15} /> Email</button>
-          <button type="button" className="btn btn-secondary" style={btn} onClick={download}><Download size={15} /> Download</button>
-          <button type="button" className="btn btn-primary" style={btn} onClick={print}><Printer size={15} /> Print</button>
+          <button title="Save this PDF to your computer" type="button" className="btn btn-secondary" style={btn} onClick={download}><Download size={15} /> Download</button>
+          <button title="Print this PDF" type="button" className="btn btn-primary" style={btn} onClick={print}><Printer size={15} /> Print</button>
         </div>
       </div>
     </div>

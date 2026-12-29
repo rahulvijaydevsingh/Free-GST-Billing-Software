@@ -1,17 +1,20 @@
 // v1.10.77 (#85) - closing stock and its value at the end of any month.
 // Calculation lives in utils/products.js (unit-tested); this file only shows
-// and exports it. Products and stock are shared by all your businesses, so
-// this report reads every invoice and purchase, not just the open company's.
-import { useEffect, useState } from 'react';
+// and exports it. Each business keeps its own products and stock, so only the
+// open business's invoices, purchases and other moves count (businessMoves).
+import { useEffect, useMemo, useState } from 'react';
 import { Package, Trash2 } from 'lucide-react';
-import { getAllBills, getAllProducts, getAllPurchases, getAllProductions, getAllDebitNotes, getAllStockAdjustments, deleteStockAdjustment } from '../store';
+import { getAllBills, getAllProducts, getAllPurchases, getAllProductions, getAllDebitNotes, getAllStockAdjustments, deleteStockAdjustment, getProfile } from '../store';
 import { localToday } from '../utils';
-import { closingStock, stockValueOf } from '../utils/products';
+import { closingStock, stockValueOf, businessMoves } from '../utils/products';
 import { toast } from './Toast';
 import TableExport from './TableExport';
 import HelpButton from './HelpButton';
 import { confirmAction } from './ConfirmModal';
 import { categoryOptions, brandOptions, productMatches, reasonLabel } from '../utils/stock';
+// v1.10.88 (#229) - batch-wise rows under a product that tracks batches (Batch and expiry on).
+import { batchesOn } from './useBatchStock';
+import { batchMoves, productBatches, tracksBatches, expiryText } from '../utils/batches';
 
 const amt = (n) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Last day of a YYYY-MM month, or today while that month is still running.
@@ -34,30 +37,35 @@ export default function StockReport({ businessName }) {
     // with the feature off: entries saved earlier still moved stock).
     // v1.10.85 (#168) - and purchase returns (debit notes).
     // v1.10.85 - and stock adjustments (damaged, found, ...).
-    Promise.all([getAllProducts(), getAllBills(), getAllPurchases(), getAllProductions().catch(() => []), getAllDebitNotes().catch(() => []), getAllStockAdjustments().catch(() => [])])
-      .then(([products, bills, purchases, productions, debitNotes, adjustments]) => setData({
+    Promise.all([getAllProducts(), getAllBills(), getAllPurchases(), getAllProductions().catch(() => []), getAllDebitNotes().catch(() => []), getAllStockAdjustments().catch(() => []), getProfile().catch(() => null)])
+      .then(([products, bills, purchases, productions, debitNotes, adjustments, profile]) => setData({
         products: products || [],
-        bills: bills || [],
-        purchases: purchases || [],
-        productions: productions || [],
-        debitNotes: debitNotes || [],
-        adjustments: adjustments || [],
+        ...businessMoves({ bills, purchases, productions, debitNotes, adjustments }, profile),
       }))
       .catch(() => toast('Failed to load stock', 'error'));
   }, [reload]);
 
+  // v1.10.90 (speed) - worked out when the books or the month change, not on
+  // every letter typed in the item filter.
+  const asOf = monthEnd(month);
+  const batchOn = batchesOn();
+  const qty = useMemo(() => (data ? closingStock(data.products, data.bills, data.purchases, asOf, data.productions, data.debitNotes, data.adjustments) : null), [data, asOf]);
+  const moves = useMemo(() => (data && batchOn ? batchMoves({ ...data, asOf }) : null), [data, asOf, batchOn]);
+
   if (!data) return <div className="glass-panel" style={{ padding: '1.25rem' }}>Loading stock…</div>;
 
-  const asOf = monthEnd(month);
-  const qty = closingStock(data.products, data.bills, data.purchases, asOf, data.productions, data.debitNotes, data.adjustments);
   const rows = data.products
     .filter((p) => qty.has(p.id) && productMatches(p, filter)) // services have no stock (#121)
     .map((p) => ({ p, q: qty.get(p.id) ?? 0, ...stockValueOf(p, qty.get(p.id)) }))
     .sort((a, b) => String(a.p.name || '').localeCompare(String(b.p.name || '')));
   const total = rows.reduce((s, r) => s + (r.q > 0 ? r.value : 0), 0);
+  // The batches of each product as on that day; they add up to its closing qty.
+  const batchesOfRow = (r) => (moves && tracksBatches(r.p) ? productBatches(r.p, moves, r.q) : []);
+  const batchLabel = (b) => (b.unbatched ? b.batch : `Batch ${b.batch}${b.expiry ? ` (Exp ${expiryText(b.expiry)})` : ''}`);
   const asOfLabel = new Date(`${asOf}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const exportRows = [
-    ...rows.map((r) => [r.p.name, r.p.hsn || '', r.p.unit || 'Nos', r.q, r.price, r.q > 0 ? r.value : 0]),
+    ...rows.flatMap((r) => [[r.p.name, r.p.hsn || '', r.p.unit || 'Nos', r.q, r.price, r.q > 0 ? r.value : 0],
+      ...batchesOfRow(r).map((b) => [`  ${batchLabel(b)}`, '', r.p.unit || 'Nos', b.qty, '', ''])]),
     ['Total', '', '', '', '', Math.round(total * 100) / 100],
   ];
   const num = { textAlign: 'right', whiteSpace: 'nowrap' };
@@ -116,7 +124,7 @@ export default function StockReport({ businessName }) {
               <tr><th>Product</th><th>HSN/SAC</th><th>Unit</th><th style={num}>Closing qty</th><th style={num}>Rate</th><th style={num}>Value</th></tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.map((r) => [
                 <tr key={r.p.id}>
                   <td className="font-medium">{r.p.name}</td>
                   <td>{r.p.hsn || '-'}</td>
@@ -124,8 +132,16 @@ export default function StockReport({ businessName }) {
                   <td style={{ ...num, color: r.q < 0 ? 'var(--danger)' : undefined }}>{r.q}</td>
                   <td style={num} title={r.atCost ? 'Purchase price' : 'No purchase price, so selling price'}>{amt(r.price)}{r.atCost ? '' : ' *'}</td>
                   <td style={num}>{r.q > 0 ? amt(r.value) : '-'}</td>
-                </tr>
-              ))}
+                </tr>,
+                ...batchesOfRow(r).map((b) => (
+                  <tr key={`${r.p.id}-${b.key || '_unbatched'}`} className="stock-batch-row" style={{ fontSize: '0.8rem' }}>
+                    <td className="text-muted" style={{ paddingLeft: '1.5rem' }}>{batchLabel(b)}</td>
+                    <td /><td className="text-muted">{r.p.unit || 'Nos'}</td>
+                    <td style={{ ...num, color: b.qty < 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{b.qty}</td>
+                    <td /><td />
+                  </tr>
+                )),
+              ])}
               <tr style={{ fontWeight: 700, background: 'var(--bg-secondary)' }}>
                 <td colSpan={5}>Total stock value</td>
                 <td style={num}>{amt(total)}</td>

@@ -44,6 +44,10 @@ export const DEFAULT_PRINT_SETTINGS = {
   // -- Auto-print --
   autoPrintOnSave: false,   // send to default printer immediately after Save & PDF Download
 
+  // -- v1.10.90 Invoice PDFs: '' (not asked yet) | 'downloads' | 'copy' (also
+  // kept in Saved Invoices, by company, year and month; components/PdfCopies.jsx)
+  pdfCopies: '',
+
   // -- Watermark --
   watermarkEnabled: false,
   watermarkText: 'DUPLICATE', // 'PAID' | 'DUPLICATE' | 'DRAFT' | 'OVERDUE' | 'COPY' | (custom text)
@@ -133,13 +137,14 @@ export const DEFAULT_PRINT_SETTINGS = {
   // paths exist: `corporate` → classic + CSS class variant,
   // `minimalist` → minimal + CSS class variant. See InvoicePreview.jsx
   // `pdfStyleRaw` mapping (audit L8 comment fix). --
-  pdfTemplate: 'modern',     // 'modern' | 'classic' | 'minimal' | 'corporate' | 'minimalist'
+  pdfTemplate: 'modern',     // 'modern' | 'classic' | 'minimal' | 'corporate' | 'minimalist' | 'compact-gst'
 
   // -- Company letterhead --
   letterheadEnabled: false,
   letterheadImage: '',       // base64 data URL — full-page A4 background (renders behind content)
   letterheadOpacity: 100,    // 0-100 (typically 100 for pre-designed letterhead)
   letterheadHideHeader: true, // when using letterhead, most users hide the generated header block
+  letterheadOnPaper: false,  // v1.10.91 (#343) - the paper already has it printed: the picture (if any) is only a guide on screen
 
   // -- Preview zoom (app-only, saved for user's preference) --
   previewZoom: 100,          // 50-200 percent
@@ -310,6 +315,19 @@ export function getPrintSettings() {
   }
 }
 
+// v1.10.86 - (#194) the brand colour for jsPDF reports (statement PDFs), as
+// [r, g, b]; the default blue when custom colours are off.
+export function pdfAccentRGB() {
+  const ps = getPrintSettings();
+  const hex = String(ps.pdfAccent || '').replace('#', '');
+  if (ps.userColorsEnabled && /^[0-9a-f]{6}$/i.test(hex)) return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return [30, 64, 175];
+}
+
+// v1.10.86 - fired when print settings change outside Print & PDF (Settings →
+// Company → Business type), so the open Print & PDF panel reloads them.
+export const PRINT_SETTINGS_EVENT = 'fgsb:print-settings';
+
 export function savePrintSettings(settings) {
   try {
     localStorage.setItem('gst_printSettings', JSON.stringify(settings));
@@ -455,6 +473,15 @@ export function formatDate(dateStr, settings) {
     case 'dd-mon-yyyy':
     default: return `${dd} ${mon} ${yyyy}`;
   }
+}
+
+// v1.10.87 (#230) - when an invoice was made, for "Date & time" on the
+// invoice: the date as Print Settings formats it, then "3:12 pm" (local time).
+export function formatDateTime(when, settings = {}) {
+  const d = new Date(when);
+  if (!when || isNaN(d.getTime())) return '';
+  const h = d.getHours();
+  return `${formatDate(d.toISOString(), settings)}, ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
 // ============================================================================

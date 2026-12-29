@@ -40,6 +40,8 @@ export default function AppLockSettings() {
     } catch (err) {
       if (err.status === 401) toast('Current PIN is wrong', 'error');
       else if (err.status === 429) toast(`Too many wrong tries. Wait ${err.body?.wait || 30} seconds.`, 'error');
+      // v1.10.90 (#288) - a staff login already uses that PIN.
+      else if (err.body?.code === 'pin-taken') toast('This PIN is already used. Pick another one.', 'error');
       else toast('Could not save the PIN', 'error');
     } finally {
       setBusy(false);
@@ -58,6 +60,7 @@ export default function AppLockSettings() {
   return (
     <div>
       <h3 className="section-title" style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Lock size={18} /> App lock (PIN) <HelpButton title="App lock (PIN)" doc="settings#lock" size={16} /></h3>
+      <p className="save-note">Saved with its own Save PIN button.</p>
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
         {status.enabled
           ? `On: ${status.length === 8 ? "an" : "a"} ${status.length} digit PIN is asked when the app opens.`
@@ -66,9 +69,9 @@ export default function AppLockSettings() {
       </p>
       {!mode && (
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-secondary" onClick={() => setMode('set')}>{status.enabled ? 'Change PIN' : 'Turn on PIN lock'}</button>
-          {status.enabled && <button type="button" className="btn btn-secondary" onClick={() => setMode('off')}>Turn off</button>}
-          {status.enabled && <button type="button" className="btn btn-secondary" onClick={lockNow}>Lock now</button>}
+          <button title={status.enabled ? 'Pick a new PIN' : 'Ask for a PIN every time the app opens'} type="button" className="btn btn-secondary" onClick={() => setMode('set')}>{status.enabled ? 'Change PIN' : 'Turn on PIN lock'}</button>
+          {status.enabled && <button title="Stop asking for a PIN when the app opens" type="button" className="btn btn-secondary" onClick={() => setMode('off')}>Turn off</button>}
+          {status.enabled && <button title="Lock the app now; the PIN opens it again" type="button" className="btn btn-secondary" onClick={lockNow}>Lock now</button>}
         </div>
       )}
       {mode && (
@@ -87,8 +90,8 @@ export default function AppLockSettings() {
               {pinInput('New PIN again', confirm, setConfirm, length)}
             </>
           )}
-          <button type="submit" className="btn btn-primary" disabled={busy}>{mode === 'off' ? 'Turn off PIN lock' : 'Save PIN'}</button>
-          <button type="button" className="btn btn-secondary" onClick={close} disabled={busy}>Cancel</button>
+          <button title={mode === 'off' ? 'Turn off the PIN lock' : 'Save this PIN'} type="submit" className="btn btn-primary" disabled={busy}>{mode === 'off' ? 'Turn off PIN lock' : 'Save PIN'}</button>
+          <button title="Close without changing the PIN" type="button" className="btn btn-secondary" onClick={close} disabled={busy}>Cancel</button>
         </form>
       )}
     </div>

@@ -19,9 +19,13 @@
 // Pure: no React, no storage (tested in scripts/debit-note-test.mjs).
 import { formatDocNumber, getFinancialYearLabel, parseLocalDate, roundQty, splitPurchaseTax, baseQty, altLineFields } from '../utils.js';
 import { purchaseTotals, lineDiscountFields, lineWithQuantity } from './purchaseOrders.js';
+import { productKey, findLineProduct } from './purchaseStock.js';
+import { batchLineFields } from './batches.js';
+import { purchasePaymentDue } from './purchasePayments.js';
+import { splitSerials, serialKey, serialsForQty } from './serialStock.js';
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const nameKey = (it) => String(it?.name || '').trim().toLowerCase();
+const nameKey = (it) => productKey(it?.name); // v1.10.86 (#199) - inner spaces ignored too
 export const isActiveDebitNote = (dn) => !!dn && !dn.cancelled;
 const notesFor = (bill, debitNotes) => (debitNotes || []).filter((dn) => isActiveDebitNote(dn) && bill?.id && dn.purchaseId === bill.id);
 
@@ -32,23 +36,30 @@ const billLine = (items, it) => (Number.isInteger(it?.line) && nameKey(items[it.
 
 // Each line of the bill: bought, already returned (on debit notes not
 // cancelled) and what can still go back.
+// v1.10.90 (#311) - and `serials`: its serial numbers / IMEI not already sent
+// back (only on a line that has them).
 export function returnableLines(bill, debitNotes) {
   const items = bill?.items || [];
   const back = items.map(() => 0);
+  const gone = new Set();
   for (const dn of notesFor(bill, debitNotes)) {
     for (const it of dn.items || []) {
       const i = billLine(items, it);
       if (i >= 0) back[i] = roundQty(back[i] + (Number(it.quantity) || 0));
+      for (const s of splitSerials(it.serialNo)) gone.add(serialKey(s));
     }
   }
   return items.map((it, i) => {
     const bought = Number(it.quantity) || 0;
+    const serials = splitSerials(it.serialNo).filter((s) => !gone.has(serialKey(s)));
     return { line: i, name: it.name || '', hsn: it.hsn || '', unit: it.unit || '', rate: Number(it.rate) || 0,
       taxPercent: Number(it.taxPercent) || 0, cessPercent: Number(it.cessPercent) || 0,
       ...(it.productId ? { productId: it.productId } : {}), ...lineDiscountFields(it),
       // #148 - a line bought in boxes goes back in boxes.
       ...altLineFields(it),
-      bought, returned: back[i], left: roundQty(Math.max(0, bought - back[i])) };
+      // v1.10.88 (#229) - and its goods leave the batch they came in.
+      ...batchLineFields(it),
+      bought, returned: back[i], left: roundQty(Math.max(0, bought - back[i])), ...(serials.length ? { serials } : {}) };
   });
 }
 
@@ -71,13 +82,18 @@ export function returnProblem(bill, debitNotes, qtyByLine, date = '') {
 // when it is saved. A discounted line goes back at its discounted value (an
 // amount off the line is shared out over the quantity). `owner` is the open
 // business ({ gstin, name }), for a bill saved before bills had one.
-export function debitNoteFromBill(bill, debitNotes, qtyByLine, { date = '', reason = '', note = '', owner = null } = {}) {
+// v1.10.90 (#311) - a line with serials takes the ones picked (`serials`,
+// { line: [serial] }), else the first of those not yet sent back, one per unit.
+export function debitNoteFromBill(bill, debitNotes, qtyByLine, { date = '', reason = '', note = '', owner = null, serials = {} } = {}) {
   const items = returnableLines(bill, debitNotes)
     .filter((l) => (Number(qtyByLine?.[l.line]) || 0) > 0)
-    .map((l) => lineWithQuantity({ line: l.line, name: l.name, hsn: l.hsn, ...(l.unit ? { unit: l.unit } : {}), ...(l.productId ? { productId: l.productId } : {}),
-      quantity: l.bought, rate: l.rate, taxPercent: l.taxPercent, cessPercent: l.cessPercent, ...lineDiscountFields(l),
-      ...altLineFields(l) },
-    roundQty(Number(qtyByLine[l.line]))));
+    .map((l) => {
+      const q = roundQty(Number(qtyByLine[l.line]));
+      const serialNo = Array.isArray(serials?.[l.line]) ? serials[l.line].join(', ') : serialsForQty((l.serials || []).join(', '), q);
+      return lineWithQuantity({ line: l.line, name: l.name, hsn: l.hsn, ...(l.unit ? { unit: l.unit } : {}), ...(l.productId ? { productId: l.productId } : {}),
+        quantity: l.bought, rate: l.rate, taxPercent: l.taxPercent, cessPercent: l.cessPercent, ...lineDiscountFields(l),
+        ...altLineFields(l), ...batchLineFields(l), ...(serialNo ? { serialNo } : {}) }, q);
+    });
   const hasOwner = !!(bill.ownerGstin || bill.ownerName);
   return {
     date, purchaseId: bill.id, billNumber: bill.invoiceNumber || '', billDate: bill.date || '',
@@ -99,14 +115,12 @@ export function debitNoteTotals(dn) {
 
 // What the debit note does to stock: the returned goods go out ({ id: -qty }),
 // nothing once it is cancelled. Products are found by productId, else name,
-// as saving the bill found them.
+// as saving the bill found them (v1.10.86 #199 - utils/purchaseStock.js).
 export function debitNoteStock(dn, products) {
   if (!isActiveDebitNote(dn)) return {};
-  const byName = new Map((products || []).map((p) => [nameKey(p), p.id]));
-  const ids = new Set((products || []).map((p) => p.id));
   const out = {};
   for (const it of dn.items || []) {
-    const id = (it.productId && ids.has(it.productId)) ? it.productId : byName.get(nameKey(it));
+    const id = findLineProduct(products, it)?.id;
     const q = baseQty(it); // #148 - in the base unit
     if (id && q) out[id] = roundQty((out[id] || 0) - q);
   }
@@ -114,26 +128,33 @@ export function debitNoteStock(dn, products) {
 }
 
 // Returned lines that match no product, so no stock moves for them (names).
-export const unmatchedLines = (dn, products) => {
-  const names = new Set((products || []).map((p) => nameKey(p)));
-  const ids = new Set((products || []).map((p) => p.id));
-  return (dn?.items || []).filter((it) => !(it.productId && ids.has(it.productId)) && !names.has(nameKey(it))).map((it) => it.name || '-');
-};
+export const unmatchedLines = (dn, products) => (dn?.items || []).filter((it) => !findLineProduct(products, it)).map((it) => it.name || '-');
 
 // What the debit notes against a bill take off it (with GST). A bill sent
 // back in full also loses its round-off, so nothing at all is owed on it.
+// v1.10.86 - on a reverse-charge bill the supplier was never owed the GST, so
+// a return takes off its value without GST (dnValueOnBill).
+export const dnValueOnBill = (bill, dn) => (bill?.reverseCharge ? debitNoteTotals(dn).taxable : debitNoteTotals(dn).total);
 export const returnedOnBill = (bill, debitNotes) => {
   const notes = notesFor(bill, debitNotes);
-  const sum = notes.reduce((s, dn) => s + debitNoteTotals(dn).total, 0);
+  const sum = notes.reduce((s, dn) => s + dnValueOnBill(bill, dn), 0);
   const all = notes.length && (bill?.items || []).length && returnableLines(bill, debitNotes).every((l) => l.left <= 0);
-  return r2(all ? purchaseTotals(bill.items, !!bill.applyRoundOff).finalTotal : sum);
+  if (!all) return r2(sum);
+  const t = purchaseTotals(bill.items, !!bill.applyRoundOff);
+  return r2(bill.reverseCharge ? t.finalTotal - t.tax - t.cess : t.finalTotal);
 };
 
 // Editing a bill that has returns: a returned line cannot go below what went
 // back, nor be renamed or removed (its debit notes point at it). '' when the
 // new lines are fine, else what to fix.
-export function editProblem(bill, newItems, debitNotes) {
+// v1.10.86 - nor can its discount on the whole bill change (`discount`,
+// { value, type } as on the form): the debit notes went back at its share.
+const billDiscountKey = (value, type) => ((Number(value) || 0) > 0 ? `${Number(value)}|${type === 'percent' ? 'percent' : 'fixed'}` : '');
+export function editProblem(bill, newItems, debitNotes, discount = null) {
   if (!notesFor(bill, debitNotes).length) return '';
+  if (discount && billDiscountKey(discount.value, discount.type) !== billDiscountKey(bill?.billDiscountValue, bill?.billDiscountType)) {
+    return 'Goods on this bill went back to the supplier on a debit note, so its discount on the whole bill cannot change. Cancel or delete the debit note first (Returns tab).';
+  }
   const items = newItems || [];
   for (const l of returnableLines(bill, debitNotes)) {
     if (!(l.returned > 0)) continue;
@@ -166,15 +187,83 @@ export async function freeDnNumber(nextNumber, debitNotes, tries = 1000) {
   throw new Error('No free debit note number found');
 }
 
+// v1.10.90 (#274, #304) - a debit note on no bill: goods collected over time
+// (damaged, expired) sent back to a supplier without finding the bill they
+// came on. No purchaseId. Same GST, stock and ITC as any debit note (the
+// functions above read its lines); what you owe the supplier: until it is
+// adjusted it is money the supplier owes back (pendingDebitNotes: supplier
+// statement, Party Outstanding, balance sheet, Overview); "Adjust on a bill"
+// sets adjustedOn = a later bill's id, and then it comes off that bill
+// (withReturns), like a return against it. A deleted bill leaves it pending again.
+export const isWithoutBill = (dn) => !!dn && !dn.purchaseId;
+const partyKey = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+export const adjustedOnBill = (bill, debitNotes) => r2((debitNotes || [])
+  .filter((dn) => isActiveDebitNote(dn) && isWithoutBill(dn) && bill?.id && dn.adjustedOn === bill.id)
+  .reduce((s, dn) => s + debitNoteTotals(dn).total, 0));
+// The active notes on no bill not adjusted on any of these bills.
+export function pendingDebitNotes(debitNotes, purchases) {
+  const ids = new Set((purchases || []).map((p) => p?.id).filter(Boolean));
+  return (debitNotes || []).filter((dn) => isActiveDebitNote(dn) && isWithoutBill(dn) && !(dn.adjustedOn && ids.has(dn.adjustedOn)));
+}
+// [{ name, amount }]: what each pending note takes off its supplier's account.
+export const pendingCredits = (debitNotes, purchases) => pendingDebitNotes(debitNotes, purchases)
+  .map((dn) => ({ name: dn.supplierName || '', amount: debitNoteTotals(dn).total }));
+
+// The note from the "New debit note" form. `items` as typed ({ name, hsn,
+// unit, productId, quantity, rate, taxPercent, cessPercent }); blank lines
+// and lines with no quantity are left out. Number, id and stock are added
+// when it is saved.
+const text = (v, max) => String(v ?? '').trim().slice(0, max);
+export function debitNoteWithoutBill({ supplier = {}, items = [], date = '', interstate = false, reason = '', note = '', owner = null } = {}) {
+  return {
+    date, supplierName: text(supplier.name, 120), supplierAddress: text(supplier.address, 300), supplierGstin: text(supplier.gstin, 15).toUpperCase(),
+    interstate: !!interstate, reverseCharge: false,
+    ownerGstin: owner?.gstin || '', ownerName: owner?.name || '',
+    items: (items || []).filter((it) => text(it?.name, 200) && Number(it?.quantity) > 0).map((it) => ({
+      name: text(it.name, 200), hsn: text(it.hsn, 8), ...(text(it.unit, 20) ? { unit: text(it.unit, 20) } : {}), ...(it.productId ? { productId: it.productId } : {}),
+      quantity: roundQty(Number(it.quantity)), rate: Number(it.rate) || 0, taxPercent: Number(it.taxPercent) || 0, cessPercent: Number(it.cessPercent) || 0,
+      // v1.10.90 (#311) - the serial numbers / IMEI going back.
+      ...(splitSerials(it.serialNo).length ? { serialNo: splitSerials(text(it.serialNo, 2000)).join(', ') } : {}),
+    })),
+    reason: text(reason, 120), note: text(note, 300),
+  };
+}
+// '' when it can be saved, else what to fix.
+export function withoutBillProblem(dn) {
+  if (!dn?.supplierName) return 'Enter the supplier';
+  if (!dn.date) return 'Enter the date of the return';
+  if (!(dn.items || []).length) return 'Add at least one item with a quantity';
+  const bad = dn.items.find((it) => !(Number(it.rate) >= 0) || !(Number(it.taxPercent) >= 0));
+  if (bad) return `${bad.name}: the rate and GST cannot be less than 0`;
+  return '';
+}
+// The bills a pending note can be adjusted on: the same supplier's, with at
+// least its total still to pay. `purchases` with their returns (withReturns).
+export const billsToAdjust = (dn, purchases) => (purchases || []).filter((p) => p?.id
+  && partyKey(p.supplierName) === partyKey(dn?.supplierName) && purchasePaymentDue(p) >= debitNoteTotals(dn).total - 0.005);
+
 // The bills with `_returned` set (in memory only; savePurchase drops it), so
 // purchaseBalance / purchaseStatus take returns off what is owed.
-export const withReturns = (purchases, debitNotes) => (purchases || []).map((p) => {
-  const returned = returnedOnBill(p, debitNotes);
+// v1.10.90 (#274, #304) - and the debit notes on no bill adjusted on it.
+// v1.10.90 (speed) - each bill is handed only the notes that name it (every
+// note was read for every bill).
+const notesBy = (debitNotes, key) => {
+  const m = new Map();
+  for (const dn of debitNotes || []) { const k = dn?.[key]; if (m.has(k)) m.get(k).push(dn); else m.set(k, [dn]); }
+  return m;
+};
+export const withReturns = (purchases, debitNotes) => {
+  const against = notesBy(debitNotes, 'purchaseId');
+  const adjusted = notesBy(debitNotes, 'adjustedOn');
+  return (purchases || []).map((p) => withReturnsOne(p, against.get(p?.id) || [], adjusted.get(p?.id) || []));
+};
+const withReturnsOne = (p, notesOn, notesAdjusted) => {
+  const returned = r2(returnedOnBill(p, notesOn) + adjustedOnBill(p, notesAdjusted));
   if (returned) return { ...p, _returned: returned };
   if (p?._returned === undefined) return p;
   const { _returned, ...rest } = p;
   return rest;
-});
+};
 
 // The ITC taken back by the debit notes `inPeriod` accepts (by date).
 export function purchaseReturnsTax(debitNotes, inPeriod = () => true) {
@@ -197,6 +286,35 @@ export const rcmNetOfReturns = (t, ret) => {
 // a head whose returns are more than its ITC shows 0 there and the rest as
 // ITC reversed (4(B)(2)). net = what is left to set off (never below 0) and
 // reversed = what is to be paid back over and above.
+// v1.10.86 - reverse charge on purchase bills: the period's reverse-charge
+// bills ({ txval, iamt, camt, samt, csamt }, from each bill's own lines),
+// less their returns (rcmNetOfReturns): GSTR-3B 3.1(d), the tax you pay in
+// cash. `purchases` are the period's bills; only those ticked count.
+export function rcmInward(purchases, rcmReturns) {
+  const t = (purchases || []).filter((p) => !!p?.reverseCharge).reduce((acc, p) => {
+    const items = Array.isArray(p.items) && p.items.length ? purchaseTotals(p.items) : null;
+    const tax = items ? items.tax : Number(p.totalTax) || 0;
+    const split = splitPurchaseTax(tax, !!p.interstate);
+    return { txval: acc.txval + (items ? items.taxable : Number(p.taxableAmount) || 0), iamt: acc.iamt + split.igst, camt: acc.camt + split.cgst,
+      samt: acc.samt + split.sgst, csamt: acc.csamt + (items ? items.cess : Number(p.totalCess) || 0) };
+  }, { txval: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 });
+  return rcmNetOfReturns(t, rcmReturns || {});
+}
+
+// v1.10.86 - the ITC available (netItc's avl) split for GSTR-3B Table 4: the
+// reverse-charge tax you paid (rcmInward) is 4(A)(3), the rest 4(A)(5). The
+// total is unchanged; 4(A)(3) is never more than what is available.
+export function splitRcmItc(avl, rcm) {
+  const heads = { igst: 'iamt', cgst: 'camt', sgst: 'samt', cess: 'csamt' };
+  const isrc = {}, oth = {};
+  for (const [k, j] of Object.entries(heads)) {
+    const a = Number(avl?.[k]) || 0;
+    isrc[k] = r2(Math.min(a, Math.max(0, Number(rcm?.[j]) || 0)));
+    oth[k] = r2(a - isrc[k]);
+  }
+  return { isrc, oth };
+}
+
 export function netItc(itc, returns) {
   const avl = {}, rev = {};
   for (const k of ['igst', 'cgst', 'sgst', 'cess']) {

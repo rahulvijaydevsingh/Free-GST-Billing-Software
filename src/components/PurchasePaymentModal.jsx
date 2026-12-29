@@ -6,15 +6,18 @@ import { Edit3, Trash2 } from 'lucide-react';
 import { savePurchase } from '../store';
 import { formatCurrency, localToday } from '../utils';
 import {
-  PURCHASE_PAYMENT_MODES, PURCHASE_STATUS_LABEL, OVERPAY_SLACK, purchasePaymentModeName, purchaseTotal, purchaseOwed, purchasePaid,
+  PURCHASE_PAYMENT_MODES, PURCHASE_STATUS_LABEL, OVERPAY_SLACK, purchasePaymentModeName, purchaseTotal, purchaseOwed, purchasePaid, purchaseRcmTax,
   purchasePaymentDue, purchaseStatus, hasPurchasePayments, validatePurchasePayment, withPurchasePayments, newPurchasePaymentId,
 } from '../utils/purchasePayments';
 import HelpButton from './HelpButton';
+import AccountPicker from './AccountPicker';
 import { toast } from './Toast';
 import { confirmAction } from './ConfirmModal';
+import { lastPaidMode, rememberPaidMode } from './askPaidMode';
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const blankFor = (bill) => ({ amount: String(purchasePaymentDue(bill) || ''), date: localToday(), mode: 'bank-transfer', reference: '', note: '' });
+// v1.10.88 - starts on the way the last payment was made (askPaidMode.js).
+const blankFor = (bill) => ({ amount: String(purchasePaymentDue(bill) || ''), date: localToday(), mode: lastPaidMode(), reference: '', note: '', accountId: '' });
 
 export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
   const [bill, setBill] = useState(purchase);
@@ -46,9 +49,10 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
   };
 
   const save = async () => {
-    const base = editIdx !== null ? payments[editIdx] : { id: newPurchasePaymentId(), recordedAt: new Date().toISOString() };
+    // v1.10.88 (#245) - the bank account chosen ('' = the usual one, so none is kept).
+    const { accountId: _account, ...base } = editIdx !== null ? payments[editIdx] : { id: newPurchasePaymentId(), recordedAt: new Date().toISOString() };
     // Edited by you, so no longer the automatic Mark as paid payment.
-    const entry = { ...base, amount: r2(form.amount), date: form.date, mode: form.mode, reference: form.reference.trim(), note: form.note.trim(), ...(editIdx !== null ? { auto: false } : {}) };
+    const entry = { ...base, ...(form.accountId ? { accountId: form.accountId } : {}), amount: r2(form.amount), date: form.date, mode: form.mode, reference: form.reference.trim(), note: form.note.trim(), ...(editIdx !== null ? { auto: false } : {}) };
     const problem = validatePurchasePayment({ ...entry, amount: Number(form.amount) });
     if (problem) { toast(problem, 'warning'); return; }
     const others = r2(paid - (editIdx !== null ? Number(payments[editIdx].amount) || 0 : 0));
@@ -59,6 +63,7 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
     const next = editIdx !== null ? payments.map((x, i) => (i === editIdx ? entry : x)) : [...payments, entry];
     const updated = await persist(next);
     if (!updated) return;
+    rememberPaidMode(entry.mode);
     const left = purchasePaymentDue(updated);
     if (editIdx !== null) {
       toast('Payment updated', 'success');
@@ -73,7 +78,7 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
   const startEdit = (i) => {
     const x = payments[i];
     setEditIdx(i);
-    setForm({ amount: String(x.amount ?? ''), date: x.date || localToday(), mode: x.mode || 'other', reference: x.reference || '', note: x.note || '' });
+    setForm({ amount: String(x.amount ?? ''), date: x.date || localToday(), mode: x.mode || 'other', reference: x.reference || '', note: x.note || '', accountId: x.accountId || '' });
   };
   const cancelEdit = () => { setEditIdx(null); setForm(blankFor(bill)); };
 
@@ -93,7 +98,8 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
   };
 
   const balance = r2(owed - paid);
-  const tds = r2(total - owed);
+  const rcm = purchaseRcmTax(bill); // v1.10.86 - reverse charge: GST you pay, not the supplier
+  const tds = r2(total - rcm - owed);
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 620 }}>
@@ -101,6 +107,7 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
         <p className="text-muted" style={{ marginBottom: '1rem', fontSize: '0.85rem', lineHeight: 1.6 }}>
           Bill: <strong>{bill.invoiceNumber || '-'}</strong> · {bill.supplierName || '-'}<br />
           Total: <strong>{formatCurrency(total)}</strong>
+          {rcm > 0.005 && <> | Less GST you pay (reverse charge): <strong>{formatCurrency(rcm)}</strong></>}
           {tds > 0.005 && <> | Less TDS: <strong>{formatCurrency(tds)}</strong></>}
           {paid > 0.005 && <> | Paid: <strong>{formatCurrency(paid)}</strong></>}
           {' '}| Balance: <strong style={{ color: legacyPaid || balance <= 0.005 ? 'var(--success)' : 'var(--danger)' }}>{formatCurrency(legacyPaid ? 0 : Math.max(0, balance))}</strong>
@@ -126,6 +133,7 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
               {PURCHASE_PAYMENT_MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </div>
+          <AccountPicker mode={form.mode} value={form.accountId} onChange={(v) => setForm((prev) => ({ ...prev, accountId: v }))} id="ppay-account" label="From account" />
           <div className="form-group">
             <label className="form-label" htmlFor="ppay-ref">Reference / cheque no.</label>
             <input id="ppay-ref" type="text" className="form-input" maxLength={60} value={form.reference} onChange={set('reference')} placeholder="UTR, UPI ref, cheque no." />
@@ -162,9 +170,9 @@ export default function PurchasePaymentModal({ purchase, onClose, onChanged }) {
         )}
         <div className="flex gap-2 justify-end mt-4" style={{ flexWrap: 'wrap' }}>
           {editIdx !== null
-            ? <button className="btn btn-secondary" onClick={cancelEdit} disabled={saving}>Cancel edit</button>
-            : <button className="btn btn-secondary" onClick={onClose}>Close</button>}
-          <button className="btn btn-primary" onClick={save} disabled={saving}>{editIdx !== null ? 'Save payment' : 'Record Payment'}</button>
+            ? <button className="btn btn-secondary" onClick={cancelEdit} disabled={saving} title="Stop changing this payment without saving">Cancel edit</button>
+            : <button className="btn btn-secondary" onClick={onClose} title="Close the payments window">Close</button>}
+          <button className="btn btn-primary" onClick={save} disabled={saving} title={saving ? 'Saving…' : editIdx !== null ? 'Save the changes to this payment' : 'Record this payment made to the supplier'}>{editIdx !== null ? 'Save payment' : 'Record Payment'}</button>
         </div>
       </div>
     </div>

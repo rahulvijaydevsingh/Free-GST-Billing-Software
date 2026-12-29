@@ -78,6 +78,8 @@ export const KNOWN_PROBLEMS = [
     fix: "The app's engine is not running. Click the Free GST Billing icon on your Desktop." },
   { id: 'payload-too-large', test: /request body too large|payload too large|entity too large|-> 413\b|status 413/i,
     fix: 'What you saved is too big, usually a large logo or signature image. Use a smaller image.' },
+  { id: 'list-too-big', test: /invalid string length/i,
+    fix: 'Your saved invoices hold copies of a very big logo, signature or stamp. Update to v1.10.90 or later: it fixes them by itself when the app opens.' },
   { id: 'disk-full', test: /ENOSPC|no space left|disk is full/i,
     fix: 'The disk is full. Free some space (empty the Recycle Bin), then try again.' },
   { id: 'no-permission', test: /EACCES|EPERM|permission denied|operation not permitted|not allowed to write/i,
@@ -91,6 +93,41 @@ export const KNOWN_PROBLEMS = [
   { id: 'pin-forgotten', test: /wrong pin|incorrect pin|forgot[^\n]*pin|too many[^\n]*attempts/i,
     fix: 'PIN lock problem. The guide explains how to reset a forgotten PIN.' },
 ];
+
+// v1.10.90 - errors.log as people read it (Problem log, Report a problem):
+// one line per problem, only the last `days` days, no "not found" style
+// answers (a missing file or a bad request is not a fault anyone can fix),
+// and only the app's own stack lines, never the libraries' (node_modules).
+const QUIET_LOG = /^\[[^\]]+\] \[api:(not-found|bad-request|forbidden|invalid-path|conflict)\]/;
+export function tidyErrorLog(text, { now = Date.now(), days = 30, max = 50 } = {}) {
+  const entries = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (/^\s/.test(line) && entries.length) entries[entries.length - 1].push(line.trim());
+    else entries.push([line]);
+  }
+  const since = now - days * 86400000;
+  return entries
+    .filter(([head]) => {
+      const t = Date.parse((/^\[([^\]]+)\]/.exec(head) || [])[1]);
+      return t >= since && !QUIET_LOG.test(head);
+    })
+    .map(([head, ...stack]) => [head, ...stack.filter((l) => /^at /.test(l) && !/node_modules|node:internal/.test(l)).slice(0, 2)].join(' | '))
+    .slice(-max);
+}
+
+// Problems only the browser can have: the server log never needs their tip
+// (the server answered, so it is running; its copy of a browser problem is
+// already shown, with its tip, in the list above).
+export const BROWSER_ONLY_PROBLEMS = new Set(['app-out-of-date', 'cannot-connect']);
+
+// A browser entry still worth showing: from the last `days` days, and not a
+// "kept an old copy" problem from an older version (updating fixed it).
+export const stillRelevant = (e, version, { now = Date.now(), days = 30 } = {}) => {
+  const t = Date.parse(e?.time);
+  if (!(t >= now - days * 86400000)) return false;
+  return !(isChunkLoadError(e.message) && e.version && version && e.version !== version);
+};
 
 export function matchKnownProblem(text) {
   const s = String(text || '');

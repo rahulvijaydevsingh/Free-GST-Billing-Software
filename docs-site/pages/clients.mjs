@@ -13,7 +13,7 @@ export default [
 <h2>The client list</h2>
 <p>${ui('Clients')} in the sidebar opens a list of everyone you sell to. Use it to see at a glance who owes you money, to open one client's account, and to keep their address and GSTIN ready for the next invoice.</p>
 <p>Every client you have saved, and every name you have ever invoiced, appears as a card. The clients who owe you the most are at the top, so the people to call first are always first.</p>
-<p>The buttons at the top of the screen:</p>
+<p>The screen's buttons. ${ui('Add Client')} is at the top right; the others are at the top of the <a href="shortcuts.html#gear-menu">gear menu</a>, with their names.</p>
 <div class="table-wrap"><table>
   <tr><th>Button</th><th>What it does</th></tr>
   <tr><td>${ui('Import CSV')}</td><td>Adds many clients at once from a spreadsheet. See <a href="#import-csv">Importing clients</a>.</td></tr>
@@ -21,6 +21,8 @@ export default [
   <tr><td>${ui('New Invoice')}</td><td>Opens a blank invoice.</td></tr>
 </table></div>
 <p><b>Search clients...</b> finds a client by any part of the name, in small or capital letters. The cross clears the search. If nothing matches, or you have no clients yet, you see <b>No clients found.</b> and a ${ui('Add Your First Client')} button.</p>
+<p><b>Sort by</b> beside the search orders the cards: <b>Most owed first</b> (the usual order), <b>Name (A-Z)</b>, <b>Most billed first</b> or <b>Latest invoice first</b>. Your choice is remembered on this computer and browser.</p>
+<p id="client-groups"><b>Group</b> appears beside it once a saved client has a <a href="#client-form">group</a> (for example Dealer / Retail, or the brand they are a dealer for). Pick one to see only that group's clients; <b>All groups</b> shows everyone again.</p>
 <p>Your client list is shared by all your businesses, since the same customer may buy from each. The figures on the cards, their invoices, statements and payment history are for the business you are working in; switch business to see another's.</p>
 </section>
 
@@ -30,7 +32,7 @@ export default [
   <tr><th>On the card</th><th>Meaning</th></tr>
   <tr><td>Letter in a circle</td><td>The first letter of the name.</td></tr>
   <tr><td>Name</td><td>The client's name, exactly as written on the invoices.</td></tr>
-  <tr><td><b>N invoices</b> | state | GSTIN</td><td>How many sales and credit notes they have, then the state and GSTIN of a saved client.</td></tr>
+  <tr><td><b>N invoices</b> | group | state | GSTIN</td><td>How many sales and credit notes they have, then the group, state and GSTIN of a saved client.</td></tr>
   <tr><td><b>Total</b></td><td>Everything you have billed them, less credit notes.</td></tr>
   <tr><td><b>Paid</b> (green)</td><td>What they have paid you on those invoices.</td></tr>
   <tr><td><b>Outstanding</b> (red)</td><td>What they still owe, less any advance or overpayment they have with you. An invoice in another currency counts at the exchange rate saved on it. TDS that the client deducted is not counted as owed, since they pay it to the government for you. Green ₹0 means all settled.</td></tr>
@@ -44,7 +46,7 @@ export default [
 <section id="unsaved-clients">
 <h3>Names you invoiced but never saved</h3>
 <p>An invoice can go to a name that is not in your saved list, for example a walk-in customer. That name still gets a card, so you can see what they owe, but it shows no state or GSTIN. Open the card and click ${ui('Save as Client')} at the bottom to save them: the form opens with the name filled in.</p>
-<div class="note tip"><strong>Something wrong?</strong><p><b>One client shows as two cards.</b> Cards are matched by name. "Sharma Traders" and "Sharma Traders Pvt Ltd" are two different names, so they make two cards. If you renamed a saved client, old invoices keep the name they were made with and stay on a card of their own. Small and capital letters do not matter.</p><p><b>A client is missing.</b> Clear the search box. A client with no saved record and no invoices does not exist yet: add them with ${ui('Add Client')}.</p></div>
+<div class="note tip"><strong>Something wrong?</strong><p><b>One client shows as two cards.</b> Cards are matched by name. "Sharma Traders" and "Sharma Traders Pvt Ltd" are two different names, so they make two cards. If you renamed a saved client, old invoices keep the name they were made with and stay on a card of their own. Small and capital letters do not matter, and neither do extra spaces: "sharma  traders " is the same card as "Sharma Traders". When you type a saved client's name on a new invoice without picking it from the list, the invoice is still saved under that client.</p><p><b>A client is missing.</b> Clear the search box. A client with no saved record and no invoices does not exist yet: add them with ${ui('Add Client')}.</p></div>
 </section>
 
 <section id="client-form">
@@ -55,6 +57,8 @@ export default [
   <li><strong>Fill in the name</strong><b>Client / Business Name</b> is the only required field. Use the name you want printed on the invoice.</li>
   <li><strong>Address and state</strong>Fill in the address, choose the country (it starts as your own) and the state. The state decides whether GST is CGST + SGST or IGST, so get it right.</li>
   <li><strong>GSTIN</strong>For a registered business, type their 15-character GSTIN. When you click out of the box it is checked (see below).</li>
+  <li><strong>Advanced options</strong>The fields most clients never need are folded under ${ui('Advanced options')} at the bottom: SEZ / deemed export, credit limit and credit days, price level, opening balance, PAN, drug licence number, group and print preferences. Click it to open. It is closed for a new client and opens by itself when you edit a client who has any of them filled in. Closed, it says how many are set, for example <b>Advanced options · 2 set</b>.</li>
+  <li><strong>Your fields</strong>Boxes you made yourself for clients in <a href="settings.html#your-fields">Settings → Your fields</a> (an FSSAI no., a client code) show under <b>Phone</b>. One marked with a * must be filled in. Those set to print appear under <b>Bill to</b> on the client's invoices.</li>
   <li><strong>Save</strong>Click ${ui('Save Client')}, or ${ui('Update Client')} when editing. You see "Client added" or "Client updated" and the card appears in the list. ${ui('Cancel')} or the cross at the top closes the form without saving.</li>
 </ol>
 <p>The fields:</p>
@@ -69,10 +73,15 @@ export default [
   <tr><td>GSTIN</td><td>The client's GST number. Leave it blank for an unregistered customer (a B2C sale). For other countries the box asks for their tax number, such as TRN or VAT Number.</td></tr>
   <tr><td>Email</td><td>Used as the "To" address when you email an invoice from the client's account.</td></tr>
   <tr><td>Phone</td><td>Used for WhatsApp. Write it with the country code, such as +91 98765 43210.</td></tr>
-  <tr><td>SEZ unit / Developer</td><td>India only. See <a href="#client-sez">SEZ clients</a>.</td></tr>
-  <tr><td>Credit limit (optional)</td><td>The most they should owe you. See <a href="#credit-limit">Credit limit</a>.</td></tr>
-  <tr><td>Price level</td><td>Shown only when <a href="settings.html#price-levels">Price levels</a> is on: the price list this client buys at.</td></tr>
-  <tr><td>Print preferences (optional)</td><td>Preferred paper size, currency and auto-print for this client. See <a href="#client-print-prefs">Print preferences</a>.</td></tr>
+  <tr><td>PAN (optional)</td><td>Under Advanced options. Shown for a client in India when <a href="settings.html#features">TDS &amp; TCS</a> is on. Only needed when you collect TCS from a buyer without a GSTIN (a GSTIN already holds the PAN): without a PAN the TCS rate is higher. See <a href="invoices.html#tcs">TCS</a>.</td></tr>
+  <tr><td>Drug licence no. (optional)</td><td>Under Advanced options, for a client in India. For medicine buyers, such as <code>20B/1234, 21B/1235</code>. When filled in, it prints under their GSTIN as <b>DL No</b> on new invoices.</td></tr>
+  <tr><td>Group (optional)</td><td>Under Advanced options. Any name you like, such as <b>Dealer</b>, <b>Retail</b> or a brand; groups already used are offered as you type, and small or capital letters do not matter. Clients with a group can be filtered in the <a href="#client-groups">client list</a>, <a href="reports.html#clients">Client Analytics</a> and <a href="reports.html#product-filters">Product Performance</a>.</td></tr>
+  <tr><td>SEZ unit / Developer, Deemed export</td><td>Under Advanced options. India only. See <a href="#client-sez">SEZ clients</a>.</td></tr>
+  <tr><td>Credit limit</td><td>Under Advanced options; optional. The most they should owe you. See <a href="#credit-limit">Credit limit</a>.</td></tr>
+  <tr><td>Credit days</td><td>Under Advanced options; optional. How many days they get to pay. See <a href="#credit-days">Credit days</a>.</td></tr>
+  <tr><td>Price level</td><td>Under Advanced options. Shown only when <a href="settings.html#price-levels">Price levels</a> is on: the price list this client buys at.</td></tr>
+  <tr><td>Opening balance, As on, It is</td><td>Under Advanced options; optional. See <a href="#opening-balance">Opening balance</a>.</td></tr>
+  <tr><td>Print preferences (optional)</td><td>Under Advanced options. Preferred paper size, currency and auto-print for this client. See <a href="#client-print-prefs">Print preferences</a>.</td></tr>
 </table></div>
 <p>Changing a client's details does not change invoices already made: each invoice keeps the details it was saved with. To correct one, open it, pick the client again under <b>Client Name</b>, and save.</p>
 </section>
@@ -115,17 +124,47 @@ export default [
 
 <section id="client-sez">
 <h3>SEZ clients</h3>
-<p>Tick <b>SEZ unit / Developer</b> for a client in a Special Economic Zone. Supplies to them are charged IGST whatever their state, even if they are in your own state (section 16 of the IGST Act). The box only shows when the country is India.</p>
+<p>Tick <b>SEZ unit / Developer</b> (under <b>Advanced options</b> on the client form) for a client in a Special Economic Zone. Supplies to them are charged IGST whatever their state, even if they are in your own state (section 16 of the IGST Act). The box only shows when the country is India.</p>
 </section>
 
 <section id="credit-limit">
 <h3>Credit limit</h3>
-<p>Some clients buy on credit. Type the most they should owe you in <b>Credit limit</b> on the client form (leave it blank for no limit). Then:</p>
+<p>Some clients buy on credit. Type the most they should owe you in <b>Credit limit</b> under <b>Advanced options</b> on the client form (leave it blank for no limit). Then:</p>
 <ul>
   <li>On <a href="invoices.html#credit-limit">New Invoice</a>, when what they already owe plus the new invoice goes over the limit, a warning shows under the items: <b>Over the credit limit by ₹…</b>, with what they owe and the limit. It never stops you saving.</li>
   <li>On the client list, their card shows <b>Over credit limit</b> next to the name while they owe more than the limit.</li>
 </ul>
 <p>What they owe is counted for the business you are working in: unpaid tax invoices, bills of supply and composition bills, less payments, TDS they deducted and credit notes. Quotations, proformas, challans and cancelled invoices are not counted. An invoice in another currency counts at the exchange rate saved on it; one without a rate is left out, and the warning says so ("1 invoice in USD without an exchange rate left out"). On New Invoice, <i>this invoice</i> is what is still due on it: less a payment already recorded on it and any client credit you apply. The card's mark also takes off an advance or overpayment they have with you.</p>
+</section>
+
+<section id="credit-days">
+<h3>Credit days</h3>
+<p>A client who always pays in, say, 30 days: type <b>30</b> in <b>Credit days</b> on the client form, next to Credit limit (1 to 365; blank for none). When you pick them on <a href="invoices.html#details">New Invoice</a>, the <b>Due Date</b> becomes the invoice date plus 30 days. If you already set the due date on that invoice yourself (typed, or with the 7 / 15 / 30 days buttons), it is left as it is. A saved invoice opened again keeps its own due date. The 7 / 15 / 30 days buttons and the due date in <a href="settings.html#new-invoice">New invoice starts with</a> work as before for clients without credit days.</p>
+</section>
+
+<section id="agents">
+<h2>Agents and commission</h2>
+<p>For businesses that sell through agents or sales executives. Turn it on in <a href="settings.html#features">Settings, Features</a>: <b>Agents and commission</b> (off unless chosen).</p>
+<ul>
+  <li><strong>On a client:</strong> under <b>Advanced options</b>, fill in <b>Agent</b>, <b>Agent phone</b> and an optional <b>Commission %</b>.</li>
+  <li><strong>On an invoice:</strong> picking the client fills in their agent under <b>More invoice details</b>. Change it or clear it for this invoice only. An invoice already saved keeps its own agent.</li>
+  <li><strong>Printed:</strong> the invoice prints <b>Agent: name, phone</b> only when an agent is set. The commission % is never printed.</li>
+  <li><strong>Sales by agent:</strong> Reports, ${ui('By agent')}, for the period chosen: each agent's invoices, sales before GST, sales total and commission (sales before GST × the invoice's commission %). Credit notes with the agent are subtracted; cancelled invoices, quotations and challans are left out. Export it with the export button.</li>
+</ul>
+</section>
+
+<section id="opening-balance">
+<h3>Opening balance</h3>
+<p>Starting with this app when a client already owes you money from before? Type it in <b>Opening balance</b> under <b>Advanced options</b> on the client form, so their account is right from day one.</p>
+<div class="table-wrap"><table>
+  <tr><th>Field</th><th>What to fill in</th></tr>
+  <tr><td>Opening balance</td><td>The amount, without a minus sign. Leave it blank (or 0) when there is none.</td></tr>
+  <tr><td>As on</td><td>The date of that balance. It starts as 1 April, the start of this financial year.</td></tr>
+  <tr><td>It is</td><td><b>Owed to you</b> (they have to pay you) or <b>Their advance</b> (they paid you before, and you still owe them goods or work).</td></tr>
+</table></div>
+<p>It counts in the client's <b>Outstanding</b> on their card, the <a href="#statement-pdf">Statement PDF</a> (as the first row, <b>Opening Balance</b>, on its date), the <a href="#ageing">ageing</a> and reminders, the <a href="#credit-limit">credit limit</a> warning, and the Dashboard's <b>Outstanding</b> card (which then says how much of it is opening balances). It belongs to the business you were in when you typed it.</p>
+<p><b>When they pay it:</b> open the client's card, click ${ui('Record payment')} (or go to the Receipts page and click ${ui('New receipt')}), and leave <b>Against Invoice</b> blank. A receipt on no invoice, dated on or after the "as on" date, pays off the opening balance first. The statement then shows it as <b>Received against opening balance</b>.</p>
+<p>In ${ui('Import CSV')}, an optional <code>Opening Balance</code> column fills it in for new clients, as on 1 April of this financial year. A minus amount there means their advance.</p>
 </section>
 
 <section id="client-print-prefs">
@@ -147,7 +186,7 @@ export default [
 <figure><img src="${img('app-clients.png')}" alt="A client opened, with their invoices, ageing strip and PDFs." loading="lazy"><figcaption>A client opened, with their invoices, ageing strip and PDFs.</figcaption></figure>
 <p>From top to bottom:</p>
 <ol>
-  <li>${ui('Show items')}, ${ui('Statement PDF')} and ${ui('Aging PDF')}: see <a href="#statement">Statement and ageing PDFs</a>.</li>
+  <li>${ui('New invoice')}, ${ui('Record payment')} and ${ui('Send reminder')}: see <a href="#quick-actions">Quick actions</a>. On the right, ${ui('Show items')}, ${ui('Statement PDF')} and ${ui('Aging PDF')}: see <a href="#statement">Statement and ageing PDFs</a>.</li>
   <li>The <b>Aging</b> strip, when they owe you anything: see <a href="#ageing">Ageing</a>.</li>
   <li>Their address, email and phone, if saved.</li>
   <li>All their invoices, newest first.</li>
@@ -157,19 +196,31 @@ export default [
 <p>A client with no invoices shows <b>No invoices for this client yet.</b> and a ${ui('Create Invoice')} button.</p>
 </section>
 
-<section id="client-invoices">
-<h3>The invoice rows</h3>
-<p>Each row has the <b>Date</b>, <b>Invoice No.</b>, <b>Type</b> (Tax Invoice, Quotation, Credit Note and so on), <b>Amount</b>, <b>Status</b> and these buttons:</p>
+<section id="quick-actions">
+<h3>Quick actions</h3>
+<p>The buttons at the top left of an opened client:</p>
 <div class="table-wrap"><table>
   <tr><th>Button</th><th>What it does</th></tr>
-  <tr><td>Edit Invoice (pencil)</td><td>Opens the invoice on the invoice screen to change it.</td></tr>
-  <tr><td>Duplicate Invoice</td><td>A new invoice with the same client and items, a new number and today's date.</td></tr>
-  <tr><td>WhatsApp</td><td>Opens WhatsApp with a short message: invoice number, amount, date and status. It goes to the phone number saved on that invoice. The PDF is not attached; send it from the invoice screen if you need it (see <a href="invoices.html#whatsapp">WhatsApp</a>).</td></tr>
-  <tr><td>Email</td><td>Opens your email program with a message about the invoice, addressed to the client's saved email.</td></tr>
-  <tr><td>Delete Invoice (bin)</td><td>Asks first, then moves the invoice to the Trash for 30 days and puts its stock back.</td></tr>
+  <tr><td>${ui('New invoice')}</td><td>Opens <a href="invoices.html">New Invoice</a> with this client already filled in: name, address, state, GSTIN, and their paper size and currency if saved with them.</td></tr>
+  <tr><td>${ui('Record payment')}</td><td>Opens a <a href="receipts.html#new-receipt">new payment receipt</a> for this client, over the Clients screen. <b>Quick Select</b> lists only their unpaid invoices: pick one to pay it, tick <a href="receipts.html#settle-oldest">Settle oldest first</a> to share one amount over all of them, or type the amount as an advance.</td></tr>
+  <tr><td>${ui('Send reminder')}</td><td>Shown when they owe you something. Opens WhatsApp at their chat (their saved phone, or the one on their invoices) with a short message: the balance and their unpaid invoices, oldest first, with how many days ago each was due. Read it, then press send. For one invoice only, use <a href="dashboard.html#remind-all">Send reminder</a> on the Dashboard.</td></tr>
+</table></div>
+</section>
+
+<section id="client-invoices">
+<h3>The invoice rows</h3>
+<p>Each row has the <b>Date</b>, <b>Invoice No.</b>, <b>Type</b> (Tax Invoice, Quotation, Credit Note and so on), <b>Amount</b>, <b>Status</b> (where you mark it paid) and these buttons, in the same order as on the Dashboard:</p>
+<div class="table-wrap"><table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td>👁 View</td><td>Shows the invoice as it prints, without opening the editor, as on the <a href="dashboard.html#print-preview">Dashboard</a>.</td></tr>
+  <tr><td>Edit (pencil)</td><td>Opens the invoice on the invoice screen to change it.</td></tr>
+  <tr><td>${ui('⋯')} Duplicate</td><td>A new invoice with the same client and items, a new number and today's date.</td></tr>
+  <tr><td>${ui('⋯')} WhatsApp</td><td>Sends the invoice PDF on WhatsApp with the invoice details, to the phone number on that invoice or saved for the client. On a PC the PDF is copied for you: the chat opens, press <b>Ctrl+V</b> (Mac: <b>Cmd+V</b>) in the message box to attach it, then Send. On a phone, the share menu opens with the PDF: pick WhatsApp. See <a href="invoices.html#whatsapp">WhatsApp</a>.</td></tr>
+  <tr><td>${ui('⋯')} Email</td><td>Opens your email program with a message about the invoice, addressed to the client's saved email.</td></tr>
+  <tr><td>${ui('⋯')} Delete</td><td>Asks first, then moves the invoice to the Trash for 30 days and puts its stock back.</td></tr>
 </table></div>
 <p>A row past its due date and not paid is highlighted as overdue. Under the status, <b>Last paid</b> shows the date of the latest payment on that invoice.</p>
-<p>Deleted by mistake? Restore it from <a href="backup.html#trash">Settings, Trash bin</a> within 30 days. For an invoice already given to the client, <a href="dashboard.html#cancel">cancel it</a> on the Dashboard instead of deleting, so its number stays in your records.</p>
+<p>Deleted by mistake? Restore it from the <a href="backup.html#trash">Trash tab of the invoice list</a> within 30 days. For an invoice already given to the client, <a href="dashboard.html#cancel">cancel it</a> on the Dashboard instead of deleting, so its number stays in your records.</p>
 </section>
 
 <section id="payment-history">
@@ -220,7 +271,7 @@ export default [
 <p>Two buttons at the top of an opened client make PDFs you can send them or keep. Each one opens a preview first, so you can read it without downloading. At the bottom of the preview:</p>
 <div class="table-wrap"><table>
   <tr><th>Button</th><th>What it does</th></tr>
-  <tr><td>${ui('WhatsApp')}</td><td>On a phone, the share sheet opens with the PDF: pick WhatsApp. On a PC, the PDF downloads and WhatsApp opens at the client's chat (from their saved phone) with a short message; drag the PDF into the chat. Browsers do not let a web page attach a file to WhatsApp, as for <a href="invoices.html#whatsapp">invoices</a>.</td></tr>
+  <tr><td>${ui('WhatsApp')}</td><td>On a phone, the share sheet opens with the PDF: pick WhatsApp. On a PC, the PDF is copied and WhatsApp opens at the client's chat (from their saved phone) with a short message: press <b>Ctrl+V</b> (Mac: <b>Cmd+V</b>) in the chat to attach the PDF, then Send. As for <a href="invoices.html#whatsapp">invoices</a>.</td></tr>
   <tr><td>${ui('Email')}</td><td>The PDF downloads and your email program opens, addressed to the client's saved email, with a short message. Attach the PDF to the mail.</td></tr>
   <tr><td>${ui('Download')}</td><td>Saves the PDF.</td></tr>
   <tr><td>${ui('Print')}</td><td>Opens the print window for the PDF.</td></tr>
@@ -259,6 +310,7 @@ export default [
   <li><strong>Choose the file</strong>Click ${ui('Choose file')}. Nothing is saved yet: the window shows how many clients are new and how many are already in your list (skipped).</li>
   <li><strong>Import</strong>Click ${ui('Import')} (such as <b>Import 12</b>). You see "Imported 12 clients", and the new cards appear.</li>
 </ol>
+<p><b>Your fields:</b> the sample file has a column for each of <a href="settings.html#your-fields">your client fields</a>, named like the field; the import fills them in. A field marked <b>Required</b> must have a value, a <b>Pick from a list</b> field must hold one of its choices, a number field a number and a date field a date (<code>2026-12-26</code> or <code>26-12-2026</code>). A row that does not is listed as a problem, such as "Row 4 (Demo Traders): Fill in Client code", and is not imported.</p>
 <p><b>From Excel or Vyapar:</b> you can choose an Excel file (<code>.xlsx</code>) instead of a CSV, such as the party list Vyapar exports. If the file has several sheets, pick the one with your parties under <b>Sheet</b>.</p>
 <p><b>From Tally:</b> in Tally, go to <b>Gateway of Tally → Export → Masters</b>, choose format <b>XML</b> and export. Choose that <code>.xml</code> file here. Your ledgers under <b>Sundry Debtors</b> and <b>Sundry Creditors</b> come in as clients, with GSTIN, state, address, phone and email. Other ledgers (cash, bank, sales, expenses) are left out. Old vouchers stay in Tally.</p>
 <p>The columns (headings in small or capital letters, in any order):</p>
@@ -268,14 +320,19 @@ export default [
   <tr><td><code>GSTIN</code></td><td>Optional. Leave blank for a client without GST.</td></tr>
   <tr><td><code>Phone</code> (or <code>Mobile</code>), <code>Email</code></td><td>Optional</td></tr>
   <tr><td><code>Address</code></td><td>Optional</td></tr>
+  <tr><td><code>City</code> (or <code>Town</code>)</td><td>Optional</td></tr>
+  <tr><td><code>PIN code</code> (or <code>Pincode</code>, <code>PIN</code>)</td><td>Optional</td></tr>
   <tr><td><code>State</code></td><td>Optional. Write it in full, as in the app's list (Punjab, not PB).</td></tr>
+  <tr><td><code>Group</code> (or <code>Tag</code>)</td><td>Optional. The client's <a href="#client-groups">group</a>, such as Dealer or Retail.</td></tr>
+  <tr><td><code>Opening Balance</code></td><td>Optional. What they owed you when you started, as on 1 April of this financial year (a minus amount: their advance). See <a href="#opening-balance">Opening balance</a>.</td></tr>
 </table></div>
 <p>The sample file looks like this:</p>
-<pre><code>Name,GSTIN,Phone,Email,Address,State
-Demo Traders,27AAAAA0000A1Z5,9800000001,accounts@demo-traders.example,"Shop 4, Demo Market, Pune",Maharashtra
-Sample Studio,,9800000002,hello@sample-studio.example,"12 Sample Street, Kolkata",West Bengal</code></pre>
-<p>Clients you already have (same name, any capitals) are skipped, and so are repeats inside the file, so importing the same file twice is safe. Other columns, such as city or PIN, are ignored: add them later with ${ui('Edit Client')}. Imported GSTINs are not checked; open the client and click into the GSTIN box and out again to check one.</p>
-<div class="note info"><p><b>Old invoices</b> are imported on the Dashboard, with ${ui('CSV import / export')}: it can add their clients to this list at the same time. See <a href="dashboard.html#csv">Importing and exporting invoices as CSV</a>.</p></div>
+<pre><code>Name,GSTIN,Phone,Email,Address,City,PIN code,State,Group
+Demo Traders,27AAAAA0000A1Z5,9800000001,accounts@demo-traders.example,"Shop 4, Demo Market",Pune,411001,Maharashtra,Dealer
+Sample Studio,,9800000002,hello@sample-studio.example,12 Sample Street,Kolkata,700001,West Bengal,Retail</code></pre>
+<p>Clients you already have (same name, any capitals) are skipped, and so are repeats inside the file, so importing the same file twice is safe. Other columns, such as PAN, are ignored: add them later with ${ui('Edit Client')}. Imported GSTINs are not checked; open the client and click into the GSTIN box and out again to check one.</p>
+<p><b>Export:</b> the ${ui('CSV')}, ${ui('Excel')} and ${ui('Print / PDF')} buttons next to the search box save the saved clients shown (the search and group filter count) in the same columns as the import: Name, GSTIN, Phone, Email, Address, City, PIN code, State, Group, Opening Balance (with this business; a minus amount is their advance) and a column for each of your client fields. You can edit that file and import it into another copy of the app. Names only on invoices, not saved as clients, are not in it.</p>
+<div class="note info"><p><b>Old invoices</b> are imported on the Dashboard, with ${ui('Import / export CSV')}: it can add their clients to this list at the same time. See <a href="dashboard.html#csv">Importing and exporting invoices as CSV</a>.</p></div>
 <div class="note tip"><strong>Something wrong?</strong><p>Nothing is read: the file is not a plain CSV, or the headings are not in the first row. An <code>.xlsx</code> file renamed to <code>.csv</code> does not work. See <a href="troubleshooting.html#csv-import">A CSV import did not work</a>.</p><p>An address with a comma in it must be inside double quotes, <code>"12, MG Road"</code>. Excel does this for you when it saves as CSV.</p></div>
 </section>
 `,

@@ -8,6 +8,10 @@ import { toast } from './components/Toast.jsx'
 import { logProblem } from './utils/problemLog'
 import { isChunkLoadError } from './utils/errorReport'
 import { restorePrefs, startMirroring } from './utils/prefsMirror'
+import { applyAppLook } from './utils/appLook'
+import { startTooltips } from './utils/tooltips'
+import { startSpelling } from './utils/spelling'
+import { startShortYear } from './utils/shortYear'
 // v1.10.83 - Inter from the app's own files, not Google Fonts. Each file holds
 // every alphabet with a unicode-range, so the browser fetches only the parts it
 // needs (Latin; Latin-extended has the ₹ sign).
@@ -158,10 +162,13 @@ if ('serviceWorker' in navigator) {
 // noise, not problems: ResizeObserver's loop notice, and "Script error."
 // from another origin, which carries no details at all.
 const NOISE = /ResizeObserver loop|^Script error\.?$/i;
+const DEV_SERVER = /\/@vite\/client|\/node_modules\/\.vite\//;
 let lastProblemToast = 0;
 const recordUncaught = (message, stack, alreadyLogged = false) => {
   const msg = String(message || '');
-  if (!msg || NOISE.test(msg) || isChunkLoadError(msg)) return;
+  // v1.10.86 (#204) - the Vite dev server's live-reload socket (someone running
+  // `npm run dev` in a cloud editor) is not a problem in the app.
+  if (!msg || NOISE.test(msg) || isChunkLoadError(msg) || DEV_SERVER.test(String(stack || ''))) return;
   // apiFetch logs its own failures (with method, path and status) first.
   if (!alreadyLogged) logProblem({ kind: 'uncaught', message: msg, stack });
   if (Date.now() - lastProblemToast > 10_000) {
@@ -178,8 +185,18 @@ window.addEventListener('unhandledrejection', (e) => {
 
 // v1.10.77 (#84) - settings the browser has lost come back from the data
 // folder before the first render (the wizard and Region read them on start).
-restorePrefs().then((restored) => {
-  startMirroring(restored)
+// v1.10.88 - nothing before the first render may stop it: one of these
+// throwing (storage blocked by a privacy setting, say) used to leave a blank
+// window with no message.
+const safely = (fn) => { try { fn() } catch (err) { try { logProblem({ kind: 'start-up', message: err?.message || String(err), stack: err?.stack }) } catch { /* never throw here */ } } }
+restorePrefs().catch(() => false).then((restored) => {
+  safely(() => startMirroring(restored))
+  // v1.10.86 - App colour, Text size and Compact lists (Settings ->
+  // Appearance), before the first paint so the app never flashes the default.
+  safely(applyAppLook)
+  safely(startTooltips)
+  safely(startSpelling)
+  safely(startShortYear)
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       {/* v1.10.83 - two last lines against a white screen: around the

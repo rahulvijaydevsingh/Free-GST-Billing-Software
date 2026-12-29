@@ -7,7 +7,7 @@
 // and SEZ buyers in B2B, unregistered and overseas in B2C, descriptions cut to
 // 30 characters, blanks removed before the file is written.
 
-import { getStateCode, splitLineTax, hsnUqc, roundQty, baseQty } from '../utils.js';
+import { getStateCode, splitLineTax, splitRowsGst, hsnUqc, roundQty, stockQty, formatDateGST } from '../utils.js';
 
 export const HSN_DESC_MAX = 30;
 
@@ -25,12 +25,24 @@ export function hsnTable(rows, fp) {
     const { b2b, ...row } = r; // eslint-disable-line no-unused-vars
     return { num: i + 1, ...row, desc: String(row.desc || '').trim().slice(0, HSN_DESC_MAX).trim() };
   };
-  if (!hsnSplitFrom(fp)) return { data: mergeHsnRows(rows).map(clean) };
+  // v1.10.88 - a row that nets to nothing (sold and fully returned in the
+  // month: no quantity, value or tax) says nothing and is not written.
+  const some = (r) => r.qty || r.txval || r.iamt || r.camt || r.samt || r.csamt;
+  if (!hsnSplitFrom(fp)) return { data: mergeHsnRows(rows).filter(some).map(clean) };
   return {
-    hsn_b2b: rows.filter((r) => r.b2b).map(clean),
-    hsn_b2c: rows.filter((r) => !r.b2b).map(clean),
+    hsn_b2b: rows.filter((r) => r.b2b && some(r)).map(clean),
+    hsn_b2c: rows.filter((r) => !r.b2b && some(r)).map(clean),
   };
 }
+
+// v1.10.88 - an HSN typed with spaces or dots ("4802 90", "4802.90.10") is
+// sent as its digits: the portal takes digits only (4, 6 or 8 of them).
+export const cleanHsn = (value) => {
+  const raw = String(value ?? '').trim();
+  return /^[\d\s.]+$/.test(raw) ? raw.replace(/[\s.]/g, '') : raw;
+};
+// The portal's HSN / SAC: 4, 6 or 8 digits.
+export const hsnFormatOk = (hsn) => /^(\d{4}|\d{6}|\d{8})$/.test(cleanHsn(hsn));
 
 // #141 - a GSTIN pasted with a space or an invisible character looked right
 // on screen but failed the format check (and the portal). Keep only 0-9 A-Z
@@ -122,13 +134,29 @@ const exportItems = (lines, wopay) => {
   return Object.values(by).map((d) => ({ txval: r2(d.txval), rt: d.rt, iamt: r2(d.iamt), csamt: r2(d.csamt) }));
 };
 
-// Table 6A. invoices: [{ inum, idt, val, wopay, lines: [{ rt, txval, iamt, csamt }] }]
+// v1.10.90 (#321) - the shipping bill on an export invoice (New Invoice ->
+// Export details) as GSTR-1 writes it: sbpcode (port code, 6 letters and
+// digits), sbnum (up to 7 digits) and sbdt (dd-mm-yyyy). All three or none:
+// a part or a mistyped value is left for the portal, never a rejected file
+// (the same checks as scripts/gst-json-validate.mjs). Services have none.
+export function shippingBillFields(details = {}) {
+  const sbpcode = String(details?.portCode || '').toUpperCase().replace(/\s/g, '');
+  const sbnum = String(details?.shippingBillNo || '').trim();
+  const sbdt = formatDateGST(details?.shippingBillDate);
+  return /^[A-Z0-9]{6}$/.test(sbpcode) && /^\d{3,7}$/.test(sbnum) && sbdt ? { sbpcode, sbnum, sbdt } : {};
+}
+
+// Table 6A. invoices: [{ inum, idt, val, wopay, sbpcode?, sbnum?, sbdt?, lines: [{ rt, txval, iamt, csamt }] }]
 // Items are flat (no num / itm_det) and there is no place of supply.
 export function expTable(invoices) {
   const out = [];
   for (const exp_typ of ['WPAY', 'WOPAY']) {
     const inv = (invoices || []).filter((i) => (exp_typ === 'WOPAY') === !!i.wopay)
-      .map((i) => ({ inum: i.inum, idt: i.idt, val: r2(i.val), itms: exportItems(i.lines, i.wopay) }));
+      .map((i) => ({
+        inum: i.inum, idt: i.idt, val: r2(i.val),
+        ...(i.sbnum ? { sbpcode: i.sbpcode, sbnum: i.sbnum, sbdt: i.sbdt } : {}), // v1.10.90 (#321)
+        itms: exportItems(i.lines, i.wopay),
+      }));
     if (inv.length) out.push({ exp_typ, inv });
   }
   return out;
@@ -218,16 +246,42 @@ export function billIsInterstate(bill) {
 // v1.10.83 - an export / SEZ invoice under a LUT charged no IGST
 // (totals.lutZeroRated): its lines report their value and rate with zero tax,
 // as the invoice printed them. Tax-inclusive prices had no tax in them.
+// v1.10.90 (#302) - every line in whole paise, as the invoice shows it: its
+// taxable value rounded to the paisa (computeInvoiceTotals adds up rounded
+// lines) and its CGST / SGST as the invoice prints its rows (splitRowsGst: an
+// odd paisa goes to CGST and SGST in turn, so a bill's CGST is its printed
+// CGST). Half paise and unrounded values used to be rounded per report row,
+// so Table 7 and the HSN summary of the same sales differed by a few paise.
+// The rows are worked out once per bill (cached on its items list).
+const billRows = new WeakMap();
+const printedRow = (bill, item, taxInclusive) => {
+  const items = bill?.data?.items;
+  if (!Array.isArray(items)) return null;
+  let rows = billRows.get(items);
+  if (!rows) {
+    const split = splitRowsGst(items.map((it) => splitLineTax(it, true, taxInclusive).igst));
+    rows = new Map(items.map((it, i) => [it, split[i]]));
+    billRows.set(items, rows);
+  }
+  return rows.get(item) || null;
+};
 export const billSplit = (bill, item, isInter, taxInclusive, isIntraUT) => {
-  if (!bill?.data?.totals?.lutZeroRated) return splitLineTax(item, isInter, taxInclusive, isIntraUT);
-  return { ...splitLineTax(item, isInter, false, isIntraUT), cgst: 0, sgst: 0, utgst: 0, igst: 0, cess: 0 };
+  if (bill?.data?.totals?.lutZeroRated) {
+    const s = splitLineTax(item, isInter, false, isIntraUT);
+    return { ...s, taxable: r2(s.taxable), cgst: 0, sgst: 0, utgst: 0, igst: 0, cess: 0 };
+  }
+  const s = splitLineTax(item, isInter, taxInclusive, isIntraUT);
+  const taxable = r2(s.taxable);
+  if (isInter) return { ...s, taxable };
+  const row = printedRow(bill, item, taxInclusive) || { cgst: r2(s.cgst), sgst: r2(s.sgst + s.utgst) };
+  return { ...s, taxable, cgst: row.cgst, sgst: isIntraUT ? 0 : row.sgst, utgst: isIntraUT ? row.sgst : 0 };
 };
 
 // v1.10.66 (#61) - exports. The tax engine now charges a client outside India
 // IGST, so such an invoice can no longer sit in B2C with your own state as
 // place of supply: the portal rejects an inter-state row for the home state.
-// Exports belong in GSTR-1 Table 6A - which needs shipping-bill and port
-// details this app does not record - and in GSTR-3B 3.1(b). They are kept
+// Exports belong in GSTR-1 Table 6A (v1.10.90 (#321): with the shipping bill
+// and port code when the invoice has them) and in GSTR-3B 3.1(b). They are kept
 // out of B2B / B2C and 3.1(a), counted in 3.1(b), and flagged so they are
 // entered in Table 6A on the portal. The HSN and document summaries still
 // include them. An older invoice whose saved totals charged CGST + SGST stays
@@ -264,7 +318,7 @@ export function hsnSummary(bills) {
     const b2b = hsnIsB2B(bill);
     const sign = hsnSign(bill);
     for (const item of bill.data?.items || []) {
-      const hsn = String(item.hsn || '').trim();
+      const hsn = cleanHsn(item.hsn);
       if (!hsn || hsn === 'N/A') { missingHsn += 1; continue; }
       const uqc = hsnUqc(item);
       if (uqc === 'OTH' && item.unit) customUnit += 1;
@@ -273,7 +327,11 @@ export function hsnSummary(bills) {
       if (!map[key]) map[key] = { b2b, hsn_sc: hsn, desc: item.name || '', uqc, qty: 0, rt, txval: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 };
       const r = map[key];
       const s = billSplit(bill, item, isInter, !!bill.data?.taxInclusive, !!bill.data?.totals?.isIntraUT);
-      if (uqc !== 'NA') r.qty += sign * baseQty(item); // #148 - boxes counted in the base unit
+      // #148 - boxes counted in the base unit. v1.10.90 (#276, #277) - free units
+      // too: a "10 + 1" scheme supplies 11 for the price of 10 (CBIC Circular
+      // 92/11/2019: not a free supply, the price covers all 11), so the HSN
+      // summary reports the 11 that left, as the e-way bill does.
+      if (uqc !== 'NA') r.qty += sign * stockQty(item);
       r.txval += sign * s.taxable; r.iamt += sign * s.igst; r.camt += sign * s.cgst;
       r.samt += sign * (s.sgst + s.utgst); r.csamt += sign * s.cess;
     }
@@ -304,3 +362,71 @@ export const hsnRowValue = (r) => r2(r.txval + r.iamt + r.camt + r.samt + r.csam
 // (v3.1.6+). "Total Value" last or "Rate %" made the importer refuse the file.
 export const HSN_CSV_HEADERS = ['HSN', 'Description', 'UQC', 'Total Quantity', 'Total Value', 'Rate', 'Taxable Value', 'Integrated Tax Amount', 'Central Tax Amount', 'State/UT Tax Amount', 'Cess Amount'];
 export const hsnCsvRow = (r) => [r.hsn_sc, r.desc, r.uqc, r.qty, hsnRowValue(r).toFixed(2), r.rt, r.txval.toFixed(2), r.iamt.toFixed(2), r.camt.toFixed(2), r.samt.toFixed(2), r.csamt.toFixed(2)];
+
+// v1.10.87 (#227) - the GSTR-1 tables as one Excel workbook: a Summary sheet
+// (GSTIN, period, rows and totals per table), then one sheet per table with
+// the same headers and cells as its CSV. tables: [{ sheet, headers, rows }].
+// Money and count columns go in as numbers so Excel can total them; the
+// Summary only adds up those cells, it does no tax maths of its own.
+const NUM_COL = /value|amount|igst|cgst|sgst|cess|quantity|total number|cancelled|exchange rate/i;
+const SUMMARY_COLS = [
+  ['Invoice / Note Value', /^(invoice|note|total) value/i],
+  ['Taxable Value', /^taxable value/i],
+  ['IGST', /igst|integrated tax/i],
+  ['CGST', /cgst|central tax/i],
+  ['SGST / UTGST', /sgst|state\/ut tax/i],
+  ['Cess', /cess/i],
+];
+export function gstr1Workbook(tables, { gstin = '', fp = '', business = '' } = {}) {
+  const cell = (h, v) => (NUM_COL.test(h) && v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : v);
+  const sheets = tables.map((t) => ({ name: t.sheet, rows: [t.headers, ...t.rows.map((r) => r.map((v, i) => cell(t.headers[i] || '', v)))] }));
+  const totals = sheets.map(({ name, rows }) => {
+    const [head, ...body] = rows;
+    return [name, body.length, ...SUMMARY_COLS.map(([, re]) => {
+      const c = head.findIndex((h) => re.test(h));
+      return c < 0 ? '' : Math.round(body.reduce((s, r) => s + (typeof r[c] === 'number' ? r[c] : 0), 0) * 100) / 100;
+    })];
+  });
+  const summary = [
+    ['GSTR-1 summary'],
+    ['GSTIN', gstin],
+    ['Business', business],
+    ['Return period (MMYYYY)', String(fp)],
+    [],
+    ['Table', 'Rows', ...SUMMARY_COLS.map(([label]) => label)],
+    ...totals,
+    // v1.10.87 (review) - credit / debit notes are positive here, as on the
+    // portal: each table is its own total, not net sales.
+    ...(sheets.some((s) => /^CDN/.test(s.name)) ? [[], ['CDNR and CDNUR are credit and debit notes, shown as positive values as on the GST portal: each row is the total of that table alone, not net sales.']] : []),
+  ];
+  return [{ name: 'Summary', rows: summary }, ...sheets];
+}
+
+// v1.10.86 (#209) - Table 14(a): supplies made through an e-commerce operator
+// that collects TCS on them (section 52), one row per operator GSTIN
+// (details.ecoGstin on the invoice / credit note). Net of credit notes; taxable
+// lines only (nil-rated / exempt lines carry no TCS). The same invoices stay in
+// B2B / B2C as before: Table 14 is an extra summary, not a move. Rows as India
+// Compliance writes supeco.clttx (sections/supecom.py to_gov): etin, suppval,
+// igst, cgst, sgst, cess. UTGST goes in sgst. Sorted by GSTIN.
+export function ecoSummary(bills) {
+  const map = {};
+  for (const bill of bills || []) {
+    const etin = String(bill.data?.details?.ecoGstin || '').trim().toUpperCase();
+    if (!etin) continue;
+    const isInter = billIsInterstate(bill);
+    const sign = hsnSign(bill);
+    const r = map[etin] || (map[etin] = { etin, suppval: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 });
+    for (const item of bill.data?.items || []) {
+      const treatment = lineTreatment({ invoiceType: bill.invoiceType || 'tax-invoice', isExport: isExportBill(bill), taxPercent: item.taxPercent, gstTreatment: item.gstTreatment });
+      if (treatment !== 'taxable') continue;
+      const s = billSplit(bill, item, isInter, !!bill.data?.taxInclusive, !!bill.data?.totals?.isIntraUT);
+      r.suppval += sign * s.taxable; r.igst += sign * s.igst; r.cgst += sign * s.cgst;
+      r.sgst += sign * (s.sgst + s.utgst); r.cess += sign * s.cess;
+    }
+  }
+  return Object.values(map)
+    .map((r) => ({ etin: r.etin, suppval: r2(r.suppval), igst: r2(r.igst), cgst: r2(r.cgst), sgst: r2(r.sgst), cess: r2(r.cess) }))
+    .filter((r) => r.suppval || r.igst || r.cgst || r.sgst || r.cess) // nets to nothing: nothing to report
+    .sort((a, b) => a.etin.localeCompare(b.etin));
+}

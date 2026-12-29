@@ -63,7 +63,7 @@ ${which}
   <li><strong>Click Install, then Finish</strong>The app opens in its own window. The last page shows where your books are and where Setup wrote what it did (<code>Free GST Billing - install log.txt</code>).</li>
 </ol>
 <p><b>Your old icons</b> are not deleted: they are moved into the <code>Old shortcuts (backup)</code> folder next to that log, so two icons never start two copies of the app.</p>
-<p><b>Updates:</b> when a new version is out, the app shows <i>Update to vX</i> in the menu (and a Windows notification, if you allow it in the update window). Click it, then ${ui('Update Now')}: the new Setup downloads and installs by itself, and the app reloads in about a minute. Your books are not touched. You never need to reinstall.</p>
+<p><b>Updates:</b> when a new version is out, the app shows <i>Update to vX</i> in the menu (and a Windows notification, if you allow it in the update window). Click it, then ${ui('Update Now')}: a window in the app shows the progress while the new Setup downloads and installs by itself, and the app reloads in about a minute. Your books are not touched. You never need to reinstall. Running a newer Setup by hand over the installed app updates it too: its window then says <b>Updating Free GST Billing</b> and ${ui('Update')} instead of Install.</p>
 <p><b>Removing it:</b> Windows ${ui('Settings')} → ${ui('Apps')} → <b>Free GST Billing</b> → ${ui('Uninstall')}. It asks <i>Also delete your books?</i>: the answer is <b>No</b> unless you click Yes, and books in your earlier copy's folder are never deleted by it.</p>
 </section>
 
@@ -153,7 +153,7 @@ ${which}
 <ol class="steps">
   <li><strong>Double-click the "Free GST Billing" icon on your Desktop</strong>The install put this icon (the blue <b>B</b>) there and in the Start menu. It starts the app and opens it in its own window. There is nothing else to click.</li>
 </ol>
-<p>Update, back up, restore, restart and stop the app from the <a href="control-panel.html">Control Panel</a> in the app's menu. Restarting the computer also stops it. The launcher, <b>Free GST Billing - WINDOWS</b> in the Free-GST-Billing folder, stays there for updates and repairs.</p>
+<p>Update, restart and stop the app from <a href="settings.html#updates">Settings → App &amp; updates</a>, and back up or restore it from <a href="backup.html#backup-zip">Settings → Data &amp; Backups</a>. Restarting the computer also stops it. The launcher, <b>Free GST Billing - WINDOWS</b> in the Free-GST-Billing folder, stays there for updates and repairs.</p>
 <p>Your data is in the <code>_system\\data</code> folder inside Free-GST-Billing; see <a href="backup.html">Backups</a>.</p>
 <p>Use only this icon. If you also have a Free GST Billing app icon made by Chrome or Edge, remove it (right-click it, then ${ui('Uninstall')}): it opens a window but cannot start the app.</p>
 </section>
@@ -178,7 +178,7 @@ ${which}
 <h2>Removing the app</h2>
 <p><strong>Back up your data first</strong> if you may want it again. See <a href="backup.html#export-import">Export everything to one file</a>.</p>
 <p><b>Installed with the Setup program (.exe)?</b> Use Windows ${ui('Settings')} → ${ui('Apps')} → <b>Free GST Billing</b> → ${ui('Uninstall')}. See <a href="#setup-exe">the Setup program</a>.</p>
-<p><b>The easy way:</b> in the app, open ${ui('Control Panel')} and use ${ui('Remove…')}. Tick what else to delete (your data, PDFs, backups) and click ${ui('Remove the app')}. See <a href="control-panel.html#remove">Remove the App</a>. Or, with the app closed, double-click <b>Free GST Billing - WINDOWS</b> in the app folder, click <b>More options</b>, then ${ui('Remove the app...')}: the same tick boxes, then ${ui('Remove the app')}.</p>
+<p><b>The easy way:</b> in the app, open ${ui('Settings')} → ${ui('App &amp; updates')} and use ${ui('Remove…')}. Tick what else to delete (your data, PDFs, backups) and click ${ui('Remove the app')}. See <a href="settings.html#remove">Remove the App</a>. Or, with the app closed, double-click <b>Free GST Billing - WINDOWS</b> in the app folder, click <b>More options</b>, then ${ui('Remove the app...')}: the same tick boxes, then ${ui('Remove the app')}.</p>
 <p><b>Or with one line:</b> press ${key('Windows', 'R')}, paste this line and press ${key('Enter')}:</p>
 <pre><code>${WIN_REMOVE}</code></pre>
 <p>It stops the app and removes it and its icons. Your invoices, clients and settings are kept unless you type <code>DELETE</code> when it asks (and even then a last copy goes to <code>Documents\\FreeGSTBill Backups</code>).</p>
@@ -225,7 +225,7 @@ ${which}
 
 <section id="uninstall-mac">
 <h2>Removing the app</h2>
-<p><b>The easy way:</b> in the app, open ${ui('Control Panel')} and use ${ui('Remove…')}, then tick what else to delete. See <a href="control-panel.html#remove">Remove the App</a>.</p>
+<p><b>The easy way:</b> in the app, open ${ui('Settings')} → ${ui('App &amp; updates')} and use ${ui('Remove…')}, then tick what else to delete. See <a href="settings.html#remove">Remove the App</a>.</p>
 <p><b>Or</b> paste this into Terminal and press ${key('Return')}:</p>
 <pre><code>${UNIX_REMOVE}</code></pre>
 <p>It removes the app and its icon. Your invoices are kept unless you type <code>DELETE</code> when it asks. If the app is in the Dock, drag it out.</p>
@@ -286,7 +286,7 @@ ${which}
   <li><strong>Double-click "Free GST Billing - MAC"</strong>After the first time, a normal double-click works. If the app is already running it just opens your browser.</li>
 </ol>
 <p><b>Tip:</b> make a Desktop shortcut. Control-click the launcher → ${ui('Make Alias')}, and drag the alias to your Desktop. You can also bookmark <code>http://localhost:47371</code> in your browser; it works while the app is running.</p>
-<p>To stop the app: in the app open <b>Control Panel</b> in the sidebar and click ${ui('Stop Server')}. Restarting the Mac also stops it.</p>
+<p>To stop the app: in the app open <b>Settings → App &amp; updates</b> and click ${ui('Stop Server')}. Restarting the Mac also stops it.</p>
 <p>Your data is in <code>Free-GST-Billing/_system/data</code>. Updating: see <a href="update.html#mac">Updating on a Mac</a>; never drag a new download over the old folder.</p>
 </section>
 `,
@@ -330,13 +330,13 @@ ${which}
 <h2>Used the app before? Your earlier books</h2>
 <p>If you used the ZIP or the one-line install before, the .deb and the AppImage start with <b>empty books</b> and leave the earlier copy exactly as it was. The first time they open, they show where the earlier books are (and keep that note in <code>~/.local/share/free-gst-billing-data/OLD-BOOKS-FOUND.txt</code>). To bring them across, before you enter anything new:</p>
 <ol class="steps">
-  <li><strong>Stop the new app</strong><b>Control Panel</b> in the app → ${ui('Stop Server')}.</li>
+  <li><strong>Stop the new app</strong><b>Settings → App &amp; updates</b> in the app → ${ui('Stop Server')}.</li>
   <li><strong>Copy the books</strong>Paste the copy command from that note into the Terminal. For the one-line install it is:
 <pre><code>cp -a ~/.local/share/free-gst-billing/_system/data/. ~/.local/share/free-gst-billing-data/data/</code></pre>
   It <b>copies</b>: the earlier copy keeps its books too.</li>
   <li><strong>Open Free GST Billing again</strong>Your invoices and clients are there.</li>
 </ol>
-<p>Or use the app itself: in the earlier copy, <a href="backup.html#export-import">Settings → Data Management → Export Backup</a>, then import that file in the new app.</p>
+<p>Or use the app itself: in the earlier copy, <a href="backup.html#export-import">Settings → Data &amp; Backups → Backups → Export Backup…</a>, then import that file in the new app.</p>
 </section>
 
 <section id="nas-docker">
@@ -347,10 +347,11 @@ ${which}
   <li><strong>Get docker-compose.yml</strong>Download it from the <a href="${RELEASES}">latest release</a> into a folder on the NAS.</li>
   <li><strong>Choose your PIN</strong>Open the file and replace <code>CHANGE-ME</code> in <code>FGSB_PIN: "CHANGE-ME"</code> with a PIN of 6 or 8 digits. In <code>FGSB_PHONE_HOSTS</code>, put the NAS's address as you will type it, for example <code>"192.168.1.50"</code>.</li>
   <li><strong>Start it</strong>In that folder: <code>docker compose up -d</code></li>
-  <li><strong>Get the pairing link</strong><code>docker logs free-gst-billing</code> shows a line <i>Pair your first phone, tablet or PC: open https://192.168.1.50:47443/pair?code=...</i>. The code works for 10 minutes; a new one is printed after that, until the first device is paired.</li>
+  <li><strong>Get the pairing link</strong><code>docker logs free-gst-billing</code> shows a line <i>Pair your first phone, tablet or PC: open https://192.168.1.50:47443/pair#code=...</i>. The code works for 10 minutes; a new one is printed after that, until the first device is paired.</li>
   <li><strong>Pair the first device</strong>Open that link on the phone or PC. The browser warns <i>Your connection is not private</i> once: see <a href="phone.html#certificate-warning">why, and how to check it</a>. Type the PIN and tap ${ui('Pair this device')}.</li>
   <li><strong>More devices</strong>On a paired device: ${ui('Settings')} → ${ui('Privacy &amp; Security')} → <b>Use on phone or tablet</b> → ${ui('Pair a phone or tablet')}, and scan the QR code. Remove a device there too.</li>
 </ol>
+<p><b>Docker Desktop on a Windows or Mac PC:</b> the same steps work. Start it with <code>docker compose up -d</code> in the folder with <code>docker-compose.yml</code>, <b>not</b> with Docker Desktop's Run button (that skips the port and the PIN, so the app cannot be opened). Then open <code>https://127.0.0.1:47443/pair</code> on that PC: <b>https</b>, not http, and not <code>http://localhost:47371</code> (that address works only inside the container). <code>docker logs free-gst-billing</code> says what is missing if it does not open.</p>
 <p>After the first start you can delete the <code>FGSB_PIN</code> line: the PIN is kept with the books (change it in ${ui('App lock')}). <b>Never forward port 47443 on your router</b>: the app is for your own network, not the internet. To update: put the new version number in the <code>image:</code> line and run <code>docker compose up -d</code> again; the books stay in the volume, and paired devices stay paired. The container runs as an ordinary user, never as root.</p>
 </section>
 
@@ -382,15 +383,15 @@ ${which}
 </section>
 
 <section id="node">
-<h2>Step 1: Install Node.js 20</h2>
+<h2>Step 1: Install Node.js 26</h2>
 <p>The Node.js in Ubuntu's own store is often too old for the app, so it comes from NodeSource, the official source for Linux. Paste these one at a time, pressing ${key('Enter')} after each:</p>
 <pre><code>sudo apt install -y curl unzip</code></pre>
-<pre><code>curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -</code></pre>
+<pre><code>curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -</code></pre>
 <pre><code>sudo apt install -y nodejs</code></pre>
 <p><b>When it asks for your password</b>, type the password you use to log in and press ${key('Enter')}. <b>Nothing appears while you type</b>, not even dots; that is normal.</p>
 <p>Check it worked:</p>
 <pre><code>node -v</code></pre>
-<p>It should print <code>v20</code> or higher, for example <code>v20.19.0</code>.</p>
+<p>It should print <code>v26</code>, for example <code>v26.13.1</code> (<code>v22</code> or newer also works).</p>
 <p><b>Fedora:</b> <code>sudo dnf install nodejs npm</code>. <b>Arch:</b> <code>sudo pacman -S nodejs npm</code>. <b>Alpine / NAS:</b> <code>sudo apk add nodejs npm</code>.</p>
 </section>
 
@@ -409,7 +410,7 @@ ${which}
 <ol class="steps">
   <li><strong>Wait up to a minute</strong>When it says <i>Server running</i>, the app opens in your browser at <code>http://localhost:47371</code>. You can close the Terminal; the app keeps running. (A download from before version 1.10.83 first asks <i>Install now? [Y/n]</i>: press ${key('Enter')}.)</li>
 </ol>
-<p><b>Every day after that</b>, open the Terminal and run the same command. Or bookmark <code>http://localhost:47371</code>; it works while the app is running. To stop the app: <b>Control Panel</b> in the app → ${ui('Stop Server')}, or restart the computer.</p>
+<p><b>Every day after that</b>, open the Terminal and run the same command. Or bookmark <code>http://localhost:47371</code>; it works while the app is running. To stop the app: <b>Settings → App &amp; updates</b> in the app → ${ui('Stop Server')}, or restart the computer.</p>
 </section>
 
 <section id="nas">
@@ -428,15 +429,15 @@ bash "_system/start-unix.sh"</code></pre>
   slug: 'update',
   title: 'Updating the app, step by step',
   nav: 'Updating',
-  lead: 'A new version comes out every Saturday. Updating keeps all your invoices, clients and settings, and the app backs them up first. The easiest way is one button inside the app.',
+  lead: 'New features come once a month and bug fixes every week. Updating keeps all your invoices, clients and settings, and the app backs them up first. The easiest way is one button inside the app.',
   body: `
 <section id="in-app">
 <h2>The easy way: the Update button (Windows, Mac, Linux)</h2>
 <ol class="steps">
   <li><strong>Open the app</strong>When a new version is out, the sidebar shows <b>Update to v…</b> (you can also go to <b>Settings → App Updates</b>).</li>
   <li><strong>Read what is new and click Update Now</strong>A window shows what changed. Click ${ui('Update Now')}.</li>
-  <li><strong>Wait about a minute</strong>A window shows the progress; it backs up your data first, then updates.</li>
-  <li><strong>Reload the page</strong>Press ${key('F5')} (on a Mac ${key('Cmd', 'R')}). The version at the bottom of the Dashboard shows the new number.</li>
+  <li><strong>Wait about a minute</strong>A window in the middle of the app, <b>Updating Free GST Billing…</b>, shows each step with a progress bar: it backs up your data first, then updates. Do not close the app while it runs.</li>
+  <li><strong>It opens on the new version</strong>The page reloads by itself. The version at the bottom of the Dashboard shows the new number. If the update could not finish, the window says why: click ${ui('Close')}.</li>
 </ol>
 <p>Changes still look the same? Press ${key('Ctrl', 'F5')} (Mac: ${key('Cmd', 'Shift', 'R')}) to make the browser load the new version.</p>
 </section>
@@ -448,11 +449,11 @@ bash "_system/start-unix.sh"</code></pre>
   <tr><th>Part</th><th>What it means</th></tr>
   <tr><td><b>Your data is safe.</b></td><td>Updating replaces only the app itself. Your <code>data</code> folder (invoices, clients, products, settings) and your <code>Saved Invoices</code> PDFs are never touched.</td></tr>
   <tr><td>The release notes</td><td>What changed in this version.</td></tr>
-  <tr><td><b>Recommended:</b> export a backup</td><td>${ui('Open Settings → Data Management')} takes you to <a href="backup.html#export-import">Export Backup</a>. Worth doing before any update, just in case.</td></tr>
+  <tr><td><b>Recommended:</b> export a backup</td><td>${ui('Open Settings → Data &amp; Backups')} takes you to <a href="backup.html#export-import">Export Backup</a>. Worth doing before any update, just in case.</td></tr>
   <tr><td>${ui('Skip this version')}</td><td>Hides the <b>Update to v…</b> button for this version. The next version will be offered as usual, and you can still update from <b>Settings → App Updates</b>.</td></tr>
   <tr><td>${ui('Remind me later')}</td><td>Closes the window; the sidebar button stays.</td></tr>
   <tr><td>${ui('View on GitHub')}</td><td>Opens the release page in your browser.</td></tr>
-  <tr><td>${ui('Update Now')}</td><td>Backs up your data, then fetches and installs the new version. It takes about a minute: leave the window open, then reload the page when it finishes.</td></tr>
+  <tr><td>${ui('Update Now')}</td><td>Backs up your data, then fetches and installs the new version. A window shows each step; leave the app open, and it reloads on the new version by itself (about a minute).</td></tr>
 </table></div>
 <div class="note tip"><strong>Something wrong?</strong>
 <p>If the update stops with an error, your data is still safe. See <a href="troubleshooting.html#update-failed">The update failed</a>, or use one of the other ways on this page.</p>
@@ -489,7 +490,7 @@ bash "_system/start-unix.sh"</code></pre>
 <p>On a Mac, Finder's ${ui('Replace')} swaps the <b>whole</b> folder, including <code>_system/data</code> with all your invoices. (Windows merges folders; the Mac does not.)</p></div>
 <p>If the app will not open and you need the new download:</p>
 <ol class="steps">
-  <li><strong>Back up first</strong>If the app opens: <b>Settings → Data Management → Export Backup…</b>.</li>
+  <li><strong>Back up first</strong>If the app opens: <b>Settings → Data &amp; Backups → Backups → Export Backup…</b>.</li>
   <li><strong>Download and unzip the new version</strong>It appears as a new folder (macOS may call it <b>Free-GST-Billing 2</b>).</li>
   <li><strong>Move your data across</strong>In your <b>old</b> folder open <code>_system</code> (if you cannot see it, press ${key('Cmd', 'Shift', '.')} in Finder to show hidden folders) and copy the <code>data</code> folder. In the <b>new</b> folder open <code>_system</code> and paste it (${key('Cmd', 'V')}), choosing ${ui('Replace')} for that <b>data</b> folder only.</li>
   <li><strong>Open the new launcher</strong>As in <a href="install-mac.html#open">Install on a Mac, Part 3</a>. When everything works, you can delete the old folder.</li>

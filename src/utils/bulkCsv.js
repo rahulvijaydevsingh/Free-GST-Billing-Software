@@ -10,11 +10,16 @@
 //
 // Pure functions only (no fetch / React), so scripts/csv-test.mjs can test them.
 import { excelSerialToIso } from './xlsxRead.js';
-import { purchaseTotals } from './purchaseOrders.js';
+import { purchaseTotals, lineDiscountFields } from './purchaseOrders.js';
+import { parseExpiry } from './batches.js';
+import { kitLineFields } from './manufacturing.js';
 import {
-  computeInvoiceTotals, stockEffect, toCsvLine, INVOICE_TYPES, getStateCode,
-  stateNameForCode, resolveLineDiscount, spreadBillDiscount,
+  computeInvoiceTotals, GST_SPLIT_EXACT, stockEffect, toCsvLine, INVOICE_TYPES, getStateCode,
+  stateNameForCode, resolveLineDiscount, spreadBillDiscount, clientKey,
 } from '../utils.js';
+import { cleanValues, firstProblem, fieldsFor, csvHeaders, csvCells } from './customFields.js';
+import { fillFromProduct, withLineFields } from './lineFields.js';
+import { invoiceFieldsPatch } from './customFieldValues.js';
 
 // ---------------------------------------------------------------- parsing --
 
@@ -43,6 +48,7 @@ export function parseCsv(text) {
   return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
 }
 
+const parseCsvOrRows = (input) => (Array.isArray(input) ? input : parseCsv(input));
 export const norm = (h) => String(h || '').toLowerCase().replace(/[\s_\-.%()/#*]+/g, '');
 
 // Rows as objects keyed by canonical field name. `fields` maps each canonical
@@ -82,6 +88,26 @@ export function rowsToRecords(input, fields) {
       return rec;
     });
   return { records, colOf, unknown };
+}
+
+// v1.10.90 - Your fields (customFields.js) in a CSV. Each field is read from
+// the column named like it, also a column the app reads too (an "Order ID"
+// field and Buyer Order No both get that cell). Cells by row (_line).
+export function fieldCellsByLine(input, defs) {
+  if (!(defs || []).length) return new Map();
+  const { records } = rowsToRecords(input, Object.fromEntries(defs.map((f) => [f.id, [f.label]])));
+  return new Map(records.map((r) => [r._line, r]));
+}
+// A row's values for these fields, on top of `base` (what the record already
+// has), and the first problem: a required field left empty, a number or date
+// that is not one, a value not in the list. A date may be DD-MM-YYYY too.
+export function csvFieldValues(defs, cells, base = {}) {
+  const raw = { ...(base || {}) };
+  for (const f of defs || []) {
+    const v = String(cells?.[f.id] ?? '').trim();
+    if (v) raw[f.id] = f.type === 'date' ? toIsoDate(v) || v : v;
+  }
+  return { values: cleanValues(defs, raw), problem: firstProblem(defs, raw) };
 }
 
 // "1,234.50", "₹ 99", "(12)" -> numbers; '' -> fallback.
@@ -138,7 +164,7 @@ export function dateOrderNote(values) {
 
 const yes = (v) => /^(y|yes|true|1|inter|interstate|igst)$/i.test(String(v || '').trim());
 // A state given as a name, a 2-digit code or a GSTIN -> the State dropdown's spelling.
-const stateName = (v) => {
+export const stateName = (v) => {
   const s = String(v || '').trim();
   if (!s) return '';
   const code = /^\d{1,2}$/.test(s) ? s.padStart(2, '0') : getStateCode(s);
@@ -198,23 +224,64 @@ const SALES_FIELDS = {
   dispatchedThrough: ['Dispatched Through', 'Courier', 'Carrier', 'Courier Name'],
 };
 
+// v1.10.86 (#213) - why a file gave nothing to import, saying what to do.
+// "The file has no rows under the header." alone left a seller with a
+// marketplace orders file stuck. Order-file columns that are not our format:
+const MARKET_COLS = ['Order Id', 'Order ID', 'Sub Order No', 'Sub Order ID', 'AWB', 'AWB No', 'AWB Number', 'SKU', 'Order Status',
+  'amazon-order-id', 'order-item-id', 'Order Item ID', 'Tracking ID', 'FSN'];
+const MARKET_NORMS = new Set(MARKET_COLS.map(norm));
+export function emptyImportMessage(input, { flipkart = false, cancelled = 0 } = {}) {
+  if (flipkart) return 'This is a Flipkart orders file, but none of its orders has an invoice number yet (orders not yet invoiced or shipped are skipped). Download the report again after the orders are invoiced.';
+  if (cancelled) return `All ${cancelled === 1 ? 'the invoices in the file are' : `${cancelled} invoices in the file are`} cancelled, so there is nothing to import.`;
+  if (unclosedQuote(input)) {
+    return 'A cell has an opening quote (") with no closing quote, so the rest of the file was read as one cell. Open the file in Excel and save it again as CSV.';
+  }
+  const cols = marketplaceColumns(parseCsvOrRows(input));
+  if (cols) return `This looks like a marketplace orders file (${cols.join(', ')}). Only Flipkart's order report can be imported directly. For others, download the Template here and copy the columns over.`;
+  return 'The file has no rows under the header.';
+}
+// An opening quote with no closing one makes the rest of the file one cell.
+const unclosedQuote = (input) => typeof input === 'string' && (input.match(/"/g) || []).length % 2 === 1
+  && parseCsv(input).length < input.split(/\r?\n/).filter((l) => l.trim()).length;
+// Nothing to import, or a file read wrongly: one message for the whole file.
+const wholeFileProblem = (input, records, colOf, market) => !records.length || unclosedQuote(input)
+  || (!market && colOf?.invoiceNumber === undefined && !!marketplaceColumns(parseCsvOrRows(input)));
+// The marketplace order columns in the file's header (2 or more), else null.
+function marketplaceColumns(table) {
+  for (const r of (table || []).slice(0, 5)) {
+    const hits = (Array.isArray(r) ? r : []).map((c) => String(c ?? '').trim()).filter((c) => MARKET_NORMS.has(norm(c)));
+    if (hits.length >= 2) return hits.slice(0, 4);
+  }
+  return null;
+}
+
 /**
  * CSV text -> sales bills ready for saveBill, built the way the invoice screen
  * builds them (computeInvoiceTotals, data.profile, stock record).
  * opts: { profile, products, adjustStock, existingIds:Set, makeId? }
+ * v1.10.90 - fieldDefs (all of Your fields) and businessKey: the invoice and
+ * line fields of each invoice's type are read from columns named like them.
  * Returns { bills, errors: [string], skipped: [invoiceNumber], newClients: [client] }.
  */
-export function salesCsvToBills(text, { profile = {}, products = [], adjustStock = false, existingIds = new Set(), clients = [], received = null } = {}) {
+export function salesCsvToBills(text, { profile = {}, products = [], adjustStock = false, existingIds = new Set(), clients = [], received = null, fieldDefs = [], businessKey = '' } = {}) {
   // v1.10.85 (#172) - a Flipkart orders report is read as sales invoices.
   const market = marketplaceOrdersTable(text);
-  const all = rowsToRecords(market ? market.table : text, SALES_FIELDS).records;
+  const { records: all, colOf } = rowsToRecords(market ? market.table : text, SALES_FIELDS);
   // Vyapar lists cancelled sales too ("Sale[Cancelled]"): they are not imported.
   const records = all.filter((r) => !CANCELLED.test(r.invoiceType || ''));
   const cancelled = new Set(all.filter((r) => CANCELLED.test(r.invoiceType || '')).map((r) => r.invoiceNumber)).size;
   const errors = [];
-  if (!records.length) return { bills: [], errors: ['The file has no rows under the header.'], skipped: [], newClients: [], warnings: [] };
+  // v1.10.86 (#213) - a marketplace file with no Invoice Number column: one message, not one per row.
+  if (wholeFileProblem(text, records, colOf, market)) {
+    const none = !records.length;
+    return { bills: [], errors: [emptyImportMessage(text, { flipkart: none && !!market, cancelled: none ? cancelled : 0 })], skipped: [], newClients: [], warnings: [] };
+  }
   const order = dateOrderNote(records.flatMap((r) => [r.invoiceDate, r.dueDate]));
   if (order.error) return { bills: [], errors: [order.error], skipped: [], newClients: [], warnings: [] };
+  const input = market ? market.table : text;
+  const placeDefs = (place) => (fieldDefs || []).filter((f) => f.place === place);
+  const invoiceCells = fieldCellsByLine(input, placeDefs('invoice'));
+  const lineCells = fieldCellsByLine(input, placeDefs('line'));
   const groups = new Map();
   for (const r of records) {
     if (!r.invoiceNumber) { errors.push(`Row ${r._line}: no invoice number.`); continue; }
@@ -222,7 +289,8 @@ export function salesCsvToBills(text, { profile = {}, products = [], adjustStock
     groups.get(r.invoiceNumber).push(r);
   }
   const productByName = new Map((products || []).map((p) => [String(p.name || '').trim().toLowerCase(), p]));
-  const knownClients = new Map((clients || []).map((c) => [String(c.name || '').trim().toLowerCase(), c]));
+  // v1.10.86 (#202) - by the client name key (extra spaces do not count).
+  const knownClients = new Map((clients || []).map((c) => [clientKey(c.name), c]));
   const clientByGstin = new Map((clients || []).filter((c) => String(c.gstin || '').trim()).map((c) => [String(c.gstin).trim().toUpperCase(), c]));
   const newClientByGstin = new Map();
   const bills = [];
@@ -245,6 +313,11 @@ export function salesCsvToBills(text, { profile = {}, products = [], adjustStock
     if (clash) { fail(`row ${clash._line} has a different date or client than row ${head._line}. Two invoices can't share a number: give one of them its own number.`); continue; }
     const dueDate = head.dueDate ? toIsoDate(head.dueDate) : '';
     if (head.dueDate && !dueDate) { fail(`due date "${head.dueDate}" is not a date.`); continue; }
+    // v1.10.90 - Your fields for this company and invoice type, as on the invoice screen.
+    const invoiceDefs = fieldsFor(fieldDefs, 'invoice', { businessKey, docType: invoiceType });
+    const lineDefs = fieldsFor(fieldDefs, 'line', { businessKey, docType: invoiceType });
+    const own = csvFieldValues(invoiceDefs, invoiceCells.get(head._line));
+    if (own.problem) { fail(`row ${head._line}: ${own.problem}.`); continue; }
 
     const items = [];
     let bad = false;
@@ -260,12 +333,17 @@ export function salesCsvToBills(text, { profile = {}, products = [], adjustStock
       }
       if (taxPercent > 100) { fail(`row ${r._line}: GST % over 100.`); bad = true; return; }
       const product = productByName.get(r.itemName.trim().toLowerCase());
+      // A matched product fills the line fields it carries (fromProduct) that the row leaves empty.
+      const line = csvFieldValues(lineDefs, lineCells.get(r._line), fillFromProduct(lineDefs, {}, product));
+      if (line.problem) { fail(`row ${r._line}: ${line.problem}.`); bad = true; return; }
       items.push({
         id: `imp-${i + 1}`, name: r.itemName, description: '', hsn: r.hsn || product?.hsn || '',
         quantity, unit: r.unit || product?.unit || 'Nos', rate, discount, discountType: 'fixed',
         taxPercent, cessPercent,
         // Linked to the product only when stock is to follow these bills.
-        ...(adjustStock && product ? { productId: product.id } : {}),
+        // v1.10.88 (#244) - a kit's items, so they leave stock instead.
+        ...(adjustStock && product ? { productId: product.id, ...(kitLineFields(product).kitItems ? kitLineFields(product) : {}) } : {}),
+        ...(Object.keys(line.values).length ? { custom: line.values } : {}),
       });
     });
     if (bad) continue;
@@ -277,7 +355,7 @@ export function salesCsvToBills(text, { profile = {}, products = [], adjustStock
     // the invoice takes the saved (or first) name, so no duplicate is made.
     const rowGstin = String(head.clientGstin || '').trim().toUpperCase();
     const byGstin = rowGstin ? (clientByGstin.get(rowGstin) || newClientByGstin.get(rowGstin)) : null;
-    const saved = byGstin || knownClients.get(head.clientName.trim().toLowerCase());
+    const saved = byGstin || knownClients.get(clientKey(head.clientName));
     const client = {
       ...(saved || {}),
       name: byGstin ? byGstin.name : head.clientName,
@@ -296,17 +374,20 @@ export function salesCsvToBills(text, { profile = {}, products = [], adjustStock
       ...(head.buyerOrderNo ? { buyerOrderNo: head.buyerOrderNo } : {}),
       ...(head.dispatchDocNo ? { dispatchDocNo: head.dispatchDocNo } : {}),
       ...(head.dispatchedThrough ? { dispatchedThrough: head.dispatchedThrough } : {}),
+      // Values, and what prints (printFields), kept as the invoice screen keeps them.
+      ...(invoiceDefs.length ? invoiceFieldsPatch(invoiceDefs, { custom: own.values }) : {}),
     };
     const billDiscount = toNum(head.billDiscount, 0);
     if (!Number.isFinite(billDiscount) || billDiscount < 0) { fail('Bill Discount must be a number, 0 or more.'); continue; }
     const invoiceOptions = {
-      showGST, showPlaceOfSupply: showGST, currency: 'INR', showRoundOff: yes(head.roundOff),
+      showGST, showPlaceOfSupply: showGST, currency: 'INR', showRoundOff: yes(head.roundOff), gstSplit: GST_SPLIT_EXACT,
       ...(billDiscount > 0 ? { invoiceDiscountType: 'fixed', invoiceDiscountValue: billDiscount } : {}),
       ...(billDiscount > 0 && yes(head.billDiscountBeforeGst) ? { invoiceDiscountBeforeGst: true } : {}),
     };
     const totals = computeInvoiceTotals({ items, profile, client, details, showGST, taxInclusive, invoiceOptions });
     // #190 - the lines are saved with their part of a before-GST discount (GSTR-1 reads them).
-    const savedItems = spreadBillDiscount(items, invoiceOptions, !showGST || taxInclusive);
+    // v1.10.90 - with each line's Your fields and what they print.
+    const savedItems = withLineFields(spreadBillDiscount(items, invoiceOptions, !showGST || taxInclusive), lineDefs);
     bills.push({
       id: invoiceNumber,
       clientName: client.name,
@@ -366,8 +447,10 @@ const paidPart = (got, total, date) => {
 };
 
 // Bills -> CSV in the import's own columns (one row per item).
-export function billsToSalesCsv(bills) {
-  const lines = [toCsvLine(SALES_COLUMNS)];
+// v1.10.90 - then Your fields: invoiceDefs (each row of an invoice repeats
+// them) and lineDefs.
+export function billsToSalesCsv(bills, invoiceDefs = [], lineDefs = []) {
+  const lines = [toCsvLine([...SALES_COLUMNS, ...csvHeaders(invoiceDefs), ...csvHeaders(lineDefs)])];
   for (const b of bills || []) {
     const d = b.data || {};
     const c = d.client || {};
@@ -384,6 +467,7 @@ export function billsToSalesCsv(bills) {
         r2(resolveLineDiscount(it, !showGST || !!d.taxInclusive)),
         Number(it.taxPercent) || 0, Number(it.cessPercent) || 0, d.taxInclusive ? 'Yes' : 'No', d.customNotes || '',
         r2(d.totals?.invoiceDiscountAmount) || '', Number(d.totals?.roundOff) ? 'Yes' : 'No',
+        ...csvCells(invoiceDefs, d.details?.custom), ...csvCells(lineDefs, it.custom),
       ]));
     }
   }
@@ -392,9 +476,10 @@ export function billsToSalesCsv(bills) {
 
 // -------------------------------------------------------------- purchases --
 
+// v1.10.88 (#255) - MRP, Discount Percent and Discount Amount (all optional).
 export const PURCHASE_COLUMNS = [
   'Invoice Number', 'Invoice Date', 'Supplier Name', 'Supplier GSTIN', 'Supplier Address',
-  'Item Name', 'HSN/SAC', 'Quantity', 'Rate', 'GST %', 'Cess %', 'Inter-state', 'Payment Status', 'Note',
+  'Item Name', 'HSN/SAC', 'Quantity', 'Rate', 'MRP', 'Discount Percent', 'Discount Amount', 'GST %', 'Cess %', 'Inter-state', 'Payment Status', 'Note',
 ];
 const PURCHASE_FIELDS = {
   invoiceNumber: ['Invoice Number', 'Invoice No', 'Bill No', 'Bill Number', 'Number', 'Supplier Invoice No'],
@@ -411,7 +496,21 @@ const PURCHASE_FIELDS = {
   interstate: ['Inter-state', 'Interstate', 'IGST', 'Inter State'],
   paymentStatus: ['Payment Status', 'Status', 'Paid'],
   note: ['Note', 'Notes', 'Remarks'],
+  // v1.10.88 (#229) - optional; not in the template or the export, read when a file has them.
+  batch: ['Batch', 'Batch No', 'Batch No.', 'Batch Number'],
+  expiry: ['Expiry', 'Expiry Date', 'Exp', 'Exp.', 'Exp Date'],
+  // v1.10.88 (#255) - optional; in the template and the export too. A header
+  // like "Disc %" is read as the percent (see percentHeaders).
+  mrp: ['MRP', 'Max Retail Price', 'Maximum Retail Price'],
+  discountPercent: ['Discount Percent', 'Disc Percent', 'Discount Rate', 'Disc Rate', 'Discount Pct', 'Disc Pct'],
+  discountAmount: ['Discount Amount', 'Disc Amount', 'Discount Amt', 'Disc Amt', 'Discount', 'Disc', 'Discount Rs'],
 };
+// Headers lose their % when matched ("Discount %" reads as "Discount"), so a
+// discount header with a % in it is renamed "Discount Percent" first (in the
+// rows above the data: the header is among the first 8).
+const PERCENT_HEAD = /^\s*disc(ount)?\.?\s*(%|\(%\)|in %)\s*$/i;
+const percentHeaders = (input) => parseCsvOrRows(input).map((r, i) => (i < 8 && Array.isArray(r)
+  ? r.map((c) => (PERCENT_HEAD.test(String(c ?? '')) ? 'Discount Percent' : c)) : r));
 const PAYMENT_STATUSES = ['Unpaid', 'Partial', 'Paid'];
 
 /**
@@ -420,10 +519,13 @@ const PAYMENT_STATUSES = ['Unpaid', 'Partial', 'Paid'];
  * supplier GSTIN or name, same invoice number) is skipped.
  * `inferInterstate(gstin)` (optional) fills Inter-state when the column is blank.
  */
-export function purchaseCsvToRecords(text, { profile = {}, existing = [], inferInterstate = null } = {}) {
-  const { records } = rowsToRecords(text, PURCHASE_FIELDS);
+export function purchaseCsvToRecords(input, { profile = {}, existing = [], inferInterstate = null } = {}) {
+  const { records, colOf } = rowsToRecords(percentHeaders(input), PURCHASE_FIELDS);
   const errors = [];
-  if (!records.length) return { purchases: [], errors: ['The file has no rows under the header.'], skipped: [], warnings: [] };
+  // v1.10.86 (#213) - say why, and what to do.
+  if (wholeFileProblem(input, records, colOf, null)) {
+    return { purchases: [], errors: [emptyImportMessage(input)], skipped: [], warnings: [] };
+  }
   const order = dateOrderNote(records.map((r) => r.date));
   if (order.error) return { purchases: [], errors: [order.error], skipped: [], warnings: [] };
   const keyOf = (gstin, name, num) => `${(gstin || name || '').trim().toUpperCase()}::${String(num || '').trim().toUpperCase()}`;
@@ -460,10 +562,28 @@ export function purchaseCsvToRecords(text, { profile = {}, existing = [], inferI
       const taxPercent = toNum(r.taxPercent, 0);
       const cessPercent = toNum(r.cessPercent, 0);
       if (!r.itemName) { fail(`row ${r._line} has no item name.`); bad = true; break; }
+      // v1.10.86 (#213) - a return in the file says where returns go.
+      if (quantity < 0) { fail(`row ${r._line}: returns (negative quantities) are not imported. Record them as a return to supplier on the bill (Purchases → bill → Return to supplier).`); bad = true; break; }
       if (![quantity, rate, taxPercent, cessPercent].every((v) => Number.isFinite(v) && v >= 0) || taxPercent > 100) {
         fail(`row ${r._line}: quantity, rate, GST % and cess % must be numbers, 0 or more.`); bad = true; break;
       }
-      items.push({ name: r.itemName, hsn: r.hsn || '', quantity, rate, taxPercent, cessPercent });
+      const expiry = parseExpiry(r.expiry);
+      if (expiry === null) { fail(`row ${r._line}: expiry "${r.expiry}" is not a month and year (use MM/YYYY, for example 03/2027).`); bad = true; break; }
+      // v1.10.88 (#255) - MRP on any line; a discount off the line, before GST,
+      // as the purchase form takes it (#171): a percent, else an amount. When a
+      // file has both (one worked out from the other), the percent is used.
+      const mrp = toNum(r.mrp, 0);
+      const discPct = toNum(r.discountPercent, 0);
+      const discAmt = toNum(r.discountAmount, 0);
+      if (![mrp, discPct, discAmt].every((v) => Number.isFinite(v) && v >= 0)) {
+        fail(`row ${r._line}: MRP and discount must be numbers, 0 or more.`); bad = true; break;
+      }
+      if (discPct > 100) { fail(`row ${r._line}: Discount Percent cannot be more than 100.`); bad = true; break; }
+      if (!(discPct > 0) && discAmt > quantity * rate + 0.005) { fail(`row ${r._line}: Discount Amount is more than quantity x rate.`); bad = true; break; }
+      const discount = discPct > 0 ? { discount: discPct, discountType: 'percent' } : { discount: discAmt, discountType: 'fixed' };
+      items.push({ name: r.itemName, hsn: r.hsn || '', quantity, rate, taxPercent, cessPercent,
+        ...lineDiscountFields(discount), ...(mrp > 0 ? { mrp } : {}),
+        ...(r.batch ? { batch: r.batch } : {}), ...(r.batch && expiry ? { expiry } : {}) });
     }
     if (bad) continue;
     // Same arithmetic as the purchase form (v1.10.85: the shared purchaseTotals).
@@ -501,7 +621,13 @@ export function purchasesToCsv(purchases) {
     for (const it of p.items || []) {
       lines.push(toCsvLine([
         p.invoiceNumber || '', p.date || '', p.supplierName || '', p.supplierGstin || '', p.supplierAddress || '',
-        it.name || '', it.hsn || '', Number(it.quantity) || 0, Number(it.rate) || 0, Number(it.taxPercent) || 0,
+        it.name || '', it.hsn || '', Number(it.quantity) || 0, Number(it.rate) || 0,
+        // #255 - the line's own discount as it was typed (% or rupees); the share
+        // of a discount on the whole bill is not a column, so it is left out.
+        Number(it.mrp) > 0 ? Number(it.mrp) : '',
+        it.discountType === 'percent' && Number(it.discount) > 0 ? Number(it.discount) : '',
+        it.discountType !== 'percent' && Number(it.discount) > 0 ? Number(it.discount) : '',
+        Number(it.taxPercent) || 0,
         Number(it.cessPercent) || 0, p.interstate ? 'Yes' : 'No', p.paymentStatus || 'Unpaid', p.note || '',
       ]));
     }
@@ -517,7 +643,8 @@ export const SALES_TEMPLATE = [
 ].join('\n');
 export const PURCHASE_TEMPLATE = [
   toCsvLine(PURCHASE_COLUMNS),
-  toCsvLine(['SUP/552', '2026-10-03', 'Gupta Steel', '27AAACG1234K1Z2', 'Bhosari, Pune', 'Steel rod 8mm', '7214', 100, 60, 18, 0, 'No', 'Unpaid', '']),
+  toCsvLine(['SUP/552', '2026-10-03', 'Gupta Steel', '27AAACG1234K1Z2', 'Bhosari, Pune', 'Steel rod 8mm', '7214', 100, 60, '', '', '', 18, 0, 'No', 'Unpaid', '']),
+  toCsvLine(['SUP/552', '2026-10-03', 'Gupta Steel', '27AAACG1234K1Z2', 'Bhosari, Pune', 'Hacksaw blade', '8202', 10, 50, 75, 10, '', 18, 0, 'No', 'Unpaid', '']),
 ].join('\n');
 
 // #170 - items of imported invoices that are not yet in Products become
@@ -584,7 +711,8 @@ export function marketplaceOrdersTable(input) {
       get(r, 'Order Id'), get(r, 'Tracking ID'), 'Flipkart',
     ]);
   }
-  const notes = ['Flipkart orders report: each order is imported as a tax invoice, with its order ID and tracking ID (AWB) in the order details.'];
-  if (returned) notes.push(`${returned} order${returned === 1 ? ' was' : 's were'} returned or have a return requested: they are imported as the sales they were. Record each return as a Credit Note.`);
+  // v1.10.86 (#197) - each note says how to record a return: scan its label on the Dashboard.
+  const notes = ['Flipkart orders report: each order is imported as a tax invoice, with its order ID and tracking ID (AWB) in the order details. Returned parcel? Scan its label in the Dashboard search box.'];
+  if (returned) notes.push(`${returned} order${returned === 1 ? ' was' : 's were'} returned or have a return requested: they are imported as the sales they were. Record each return as a Credit Note: scan its label (or type its order ID) in the Dashboard search box and click Return / credit note.`);
   return { table: out, source: 'Flipkart', notes };
 }

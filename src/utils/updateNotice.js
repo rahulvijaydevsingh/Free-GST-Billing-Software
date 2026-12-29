@@ -31,3 +31,19 @@ export async function askToNotify(latest) {
     if (await Notification.requestPermission() === 'granted') notifyUpdate(latest);
   } catch { /* the browser refused to ask */ }
 }
+
+// v1.10.86 - the update's progress window (components/UpdateOverlay.jsx).
+// runUpdateNow (store.js) sends { step, pct } while it runs, { error } when it
+// failed, and null to close it. pct null = a moving bar (no real percent).
+let progressListener = null;
+export const onUpdateProgress = (fn) => { progressListener = fn; return () => { progressListener = null; }; };
+export const setUpdateProgress = (state) => { if (progressListener) progressListener(state); };
+
+// v1.10.87 (maintainer) - open the Update window by itself? Once per opening
+// of the app (askedThisSession), never for a version the person skipped, and
+// never over New Invoice (they may be typing; the menu button still shows it).
+export function shouldAskToUpdate(info, { skipped, askedThisSession, view } = {}) {
+  if (!info?.updateAvailable || !info.latest) return false;
+  if (skipped === info.latest || askedThisSession === info.latest) return false;
+  return view !== 'new';
+}

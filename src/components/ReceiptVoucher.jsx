@@ -1,55 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
 import { Receipt, Plus, Trash2, Search, Printer, Pencil } from 'lucide-react';
-import { getAllReceipts, saveReceipt, deleteReceipt, getAllBills, getAllClients, getProfile, getNextInvoiceNumber, saveBill } from '../store';
-import { formatCurrency, numberToWords, belongsToProfile, isUnassignedToBusiness, countsAsSales, businessKeyOf, localToday, amountDue, paymentStatusFor, isCancelledBill } from '../utils';
+import { getAllReceipts, saveReceipt, deleteReceipt, getAllBills, getProfile } from '../store';
+import { formatCurrency, numberToWords, belongsToProfile, isUnassignedToBusiness } from '../utils';
 import UnassignedBanner from './UnassignedBanner';
 import { toast } from './Toast';
-import { confirmAction } from './ConfirmModal';
+import { confirmAction, promptAction } from './ConfirmModal';
 import HelpButton from './HelpButton';
-
-const PAYMENT_MODES = ['Bank Transfer', 'UPI', 'Cash', 'Cheque', 'Card', 'Other'];
-
-// date is filled in when the form opens (localToday): set here it was the
-// day the app was loaded, in UTC.
-const emptyForm = {
-  date: '',
-  receiptNo: '',
-  clientName: '',
-  clientAddress: '',
-  amount: '',
-  paymentMode: 'Bank Transfer',
-  referenceNo: '',
-  againstInvoice: '',
-  note: '',
-};
+import PageHeader from './PageHeader';
+import ReceiptForm, { stripReceiptFromBill, saveBillPayments } from './ReceiptForm';
+import { withGstCredit } from '../utils/gstTdsCredit';
+import { isReceiptsPayment } from '../utils/bankMatch';
+import { RECEIPTS_CHANGED_EVENT, receiptInvoices } from '../utils/receiptAlloc';
 
 export default function ReceiptVoucher() {
   const [receipts, setReceipts] = useState([]);
   const [bills, setBills] = useState([]);
-  const [clientNames, setClientNames] = useState([]);
   const [profile, setProfile] = useState({});
   const [search, setSearch] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ ...emptyForm });
+  // v1.10.88 - the receipt window (ReceiptForm.jsx): { receipt } to edit, {} for a new one.
+  const [formFor, setFormFor] = useState(null);
   const [previewReceipt, setPreviewReceipt] = useState(null);
-  const [editingId, setEditingId] = useState(null);
   const receiptRef = useRef(null);
-  // v1.10.74 - the number previewed when the form opened, so save can tell
-  // whether the user typed their own.
-  const previewedNoRef = useRef('');
 
   const loadData = async () => {
     try {
-      const [recs, bls, prof, clients] = await Promise.all([getAllReceipts(), getAllBills(), getProfile(), getAllClients().catch(() => [])]);
-      // v1.10.84 (#143) - "Received From" suggests the saved clients (shared
-      // by every business, as in the Cash Book); any other name still works.
-      setClientNames([...new Set((clients || []).map((c) => String(c.name || '').trim()).filter(Boolean))].sort());
+      const [recs, bls, prof] = await Promise.all([getAllReceipts(), getAllBills(), getProfile()]);
       // v1.10.66 (#64 item 2) — receipts belong to one business, like its
-      // invoices. Both lists are narrowed: the receipts shown, and the
-      // invoices offered in Quick Select and matched by "Against Invoice".
-      // Two businesses can each have an INV/2026-27/0001, so matching across
-      // them could post a payment against the other company's invoice.
-      // Receipts saved before this carry no business and are always shown.
+      // invoices. Receipts saved before this carry no business and are always shown.
       setReceipts((recs || []).filter(r => belongsToProfile(r, prof)));
       setBills((bls || []).filter(b => belongsToProfile(b, prof)));
       setProfile(prof || {});
@@ -60,23 +37,11 @@ export default function ReceiptVoucher() {
 
   useEffect(() => {
     loadData();
+    // v1.10.88 - a receipt saved here or in the pop-up on another screen.
+    window.addEventListener(RECEIPTS_CHANGED_EVENT, loadData);
+    return () => window.removeEventListener(RECEIPTS_CHANGED_EVENT, loadData);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Peek at the next receipt number using the SAME atomic counter that
-  // invoice numbers use. Pre-v1.6.8 this counted `receipts.length + 1`
-  // which raced under concurrent saves + two tabs.
-  const getNextReceiptNo = async () => {
-    try {
-      // v1.10.79 (#95) - a business with its own numbering numbers its receipts too.
-      return await getNextInvoiceNumber('RCP', { peek: true, businessKey: businessKeyOf(profile) });
-    } catch {
-      // Fallback preserves old behaviour if server is offline mid-mount
-      const count = receipts.length + 1;
-      const now = new Date();
-      const fy = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-      return `RCP/${fy}-${String(fy + 1).slice(-2)}/${String(count).padStart(4, '0')}`;
-    }
-  };
 
   const filtered = search.trim()
     ? receipts.filter(r =>
@@ -84,168 +49,59 @@ export default function ReceiptVoucher() {
         (r.receiptNo || '').toLowerCase().includes(search.toLowerCase()))
     : receipts;
 
-  const openAdd = async () => {
-    const receiptNo = await getNextReceiptNo();
-    previewedNoRef.current = receiptNo;
-    setForm({ ...emptyForm, date: localToday(), receiptNo });
-    setEditingId(null);
-    setShowForm(true);
-  };
+  const openAdd = () => setFormFor({});
+  // v1.10.16 — Edit opens the same form pre-filled; save re-POSTs with the
+  // same id so the server upserts in place.
+  const openEdit = (rcp) => setFormFor({ receipt: rcp });
 
-  // v1.10.16 — reported: "here also add edit option" — the Payment Receipts
-  // list only had Print + Delete. Delete + re-create lost the original
-  // receipt number and the paid-against linkage. Now Edit opens the same
-  // form pre-filled with the receipt fields; save re-POSTs with the same
-  // id so the server upserts in place.
-  const openEdit = (rcp) => {
-    setForm({
-      date: rcp.date || localToday(),
-      receiptNo: rcp.receiptNo || '',
-      clientName: rcp.clientName || '',
-      clientAddress: rcp.clientAddress || '',
-      amount: String(rcp.amount ?? ''),
-      paymentMode: rcp.paymentMode || 'Bank Transfer',
-      referenceNo: rcp.referenceNo || '',
-      againstInvoice: rcp.againstInvoice || '',
-      note: rcp.note || '',
-    });
-    setEditingId(rcp.id);
-    setShowForm(true);
-  };
-
-  const closeForm = () => { setShowForm(false); setForm({ ...emptyForm }); setEditingId(null); };
-
-  const updateField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
-
-  const selectInvoice = (bill) => {
-    setForm(prev => ({
-      ...prev,
-      clientName: bill.clientName || '',
-      clientAddress: bill.data?.client?.address || '',
-      // v1.10.23 — clamp negative (overpaid) to 0 so the new-receipt
-      // amount input doesn't start pre-filled with a negative number.
-      amount: String(Math.max(0, Math.round((amountDue(bill) - (bill.paidAmount || 0)) * 100) / 100)),
-      againstInvoice: bill.invoiceNumber || '',
-    }));
-  };
-
-  const handleSave = async () => {
-    if (!form.clientName.trim()) { toast('Client name required', 'warning'); return; }
-    if (!form.amount || parseFloat(form.amount) <= 0) { toast('Enter valid amount', 'warning'); return; }
-    try {
-      // v1.10.16 — Edit mode preserves the original receipt number and id so
-      // the server upserts in place. Only new receipts reserve a fresh
-      // atomic number from the RCP counter.
-      let receiptNo = form.receiptNo;
-      // v1.10.74 - a number the user typed is kept; only the auto number
-      // (or an empty field) is swapped for a freshly reserved one.
-      if (!editingId && (!receiptNo.trim() || receiptNo.trim() === previewedNoRef.current)) {
-        try {
-          receiptNo = await getNextInvoiceNumber('RCP', { businessKey: businessKeyOf(profile) });
-        } catch { receiptNo = receiptNo.trim() || previewedNoRef.current; /* fall back to peeked number */ }
-      }
-
-      // v1.10.66 (#64 item 2) — a NEW receipt is stamped with the business
-      // selected now. An edited receipt keeps what it had, including no business
-      // at all: an older receipt is assigned only through the explicit "Assign
-      // to" banner, never as a side effect of fixing a typo while some other
-      // business happens to be selected.
-      const existing = editingId ? receipts.find(r => r.id === editingId) : null;
-      const receipt = {
-        ...form,
-        receiptNo,
-        amount: parseFloat(form.amount),
-        ownerGstin: existing ? (existing.ownerGstin || '') : (profile?.gstin || ''),
-        ownerName: existing ? (existing.ownerName || '') : (profile?.businessName || ''),
-      };
-      if (editingId) receipt.id = editingId;
-      await saveReceipt(receipt);
-
-      // P1 #19: propagate the payment to the linked invoice so the Dashboard
-      // shows the invoice as paid/partial and doesn't require the user to
-      // double-record via the payment modal. If no invoice link, skip
-      // silently — receipts against ad-hoc payments (advances, deposits)
-      // aren't tied to any bill.
-      // v1.10.16 — Edit mode: find the previously-propagated payment record
-      // in the linked bill (matched by receiptNo) and update it in place
-      // instead of appending. Prevents double-counting when a receipt is
-      // edited. If the linked invoice was changed, we remove the old
-      // propagation and add a fresh one to the new invoice.
-      const modeMap = { 'Bank Transfer': 'bank-transfer', 'UPI': 'upi', 'Cash': 'cash', 'Cheque': 'cheque', 'Card': 'card', 'Other': 'other' };
-      const paidAmount = parseFloat(form.amount);
-      // A cancelled invoice stays cancelled (un-cancel it on the Dashboard,
-      // which also fixes its stock); otherwise paid once the payments cover
-      // the total less TDS.
-      const statusFor = (bill, paid) => (isCancelledBill(bill) ? 'cancelled' : paymentStatusFor(bill, paid));
-      const stripReceiptFromBill = async (bill) => {
-        if (!bill) return;
-        const priorPayments = bill.payments || [];
-        const kept = priorPayments.filter(p => p.receiptNo !== receiptNo);
-        if (kept.length === priorPayments.length) return;
-        const newTotal = kept.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-        await saveBill({ ...bill, paidAmount: newTotal, status: statusFor(bill, newTotal), payments: kept }, { overwrite: true });
-      };
-      // If editing and the linked invoice changed (or was removed), scrub
-      // the old link first.
-      if (editingId) {
-        try {
-          const original = receipts.find(r => r.id === editingId);
-          const oldRef = original?.againstInvoice?.trim();
-          const newRef = form.againstInvoice?.trim();
-          if (oldRef && oldRef !== newRef) {
-            const oldBill = bills.find(b => b.invoiceNumber === oldRef || b.id === oldRef);
-            await stripReceiptFromBill(oldBill);
-          }
-        } catch { /* non-fatal */ }
-      }
-      let unmatchedRef = '';
-      if (form.againstInvoice && form.againstInvoice.trim()) {
-        try {
-          const bill = bills.find(b => b.invoiceNumber === form.againstInvoice.trim() || b.id === form.againstInvoice.trim());
-          if (!bill) unmatchedRef = form.againstInvoice.trim(); // v1.10.74 - tell the user below
-          if (bill) {
-            const priorPayments = bill.payments || [];
-            const priorIdx = priorPayments.findIndex(p => p.receiptNo === receiptNo);
-            const nextEntry = {
-              // The receipt's id, as payments recorded on the Dashboard carry
-              // theirs: editing or deleting the payment there then updates this
-              // receipt instead of making a second one.
-              id: receipt.id,
-              amount: paidAmount,
-              date: form.date,
-              mode: modeMap[form.paymentMode] || 'other',
-              note: `Receipt ${receiptNo}${form.referenceNo ? ' · ref ' + form.referenceNo : ''}`,
-              recordedAt: priorIdx >= 0 ? priorPayments[priorIdx].recordedAt : new Date().toISOString(),
-              receiptNo,
-            };
-            const nextPayments = priorIdx >= 0
-              ? priorPayments.map((p, i) => i === priorIdx ? nextEntry : p)
-              : [...priorPayments, nextEntry];
-            const newTotal = nextPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-            await saveBill({ ...bill, paidAmount: newTotal, status: statusFor(bill, newTotal), payments: nextPayments }, { overwrite: true });
-          }
-        } catch { /* non-fatal: receipt is saved; user can manually update the bill */ }
-      }
-
-      toast('Receipt saved', 'success');
-      if (unmatchedRef) toast(`No invoice numbered ${unmatchedRef} was found, so this receipt is saved on its own.`, 'info');
-      closeForm();
-      loadData();
-    } catch {
-      toast('Failed to save', 'error');
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (await confirmAction({
+  // v1.10.88 - deleting a receipt also takes its payment off the invoice(s)
+  // it paid (asked; yes to start), else the invoice stayed Paid with no
+  // receipt. Undo on the message puts the receipt and the payments back.
+  const handleDelete = async (rcp) => {
+    const isThis = isReceiptsPayment(rcp);
+    const onBills = bills.filter(b => (b.payments || []).some(isThis));
+    const nos = onBills.map(b => b.invoiceNumber || b.id).join(', ');
+    let alsoBills = false;
+    if (onBills.length) {
+      const pick = await promptAction({
+        title: 'Delete this receipt?',
+        message: `Also remove this payment from ${nos}? ${onBills.length === 1 ? 'That invoice goes' : 'Those invoices go'} back to Unpaid or Partly paid.`,
+        options: [['both', `Yes, remove it from ${nos} too`], ['receipt', `No, keep the payment on ${nos}`]],
+        defaultValue: 'both',
+        confirmLabel: 'Delete',
+        tone: 'danger',
+      });
+      if (!pick) return;
+      alsoBills = pick === 'both';
+    } else if (!await confirmAction({
       title: 'Delete this receipt?',
-      message: 'The receipt voucher is removed from your records. The underlying invoice payment (if this was linked to one) stays intact.',
+      message: 'The receipt voucher is removed from your records.',
       confirmLabel: 'Delete',
       tone: 'danger',
-    })) {
-      try { await deleteReceipt(id); toast('Deleted', 'success'); loadData(); }
-      catch { toast('Failed to delete', 'error'); }
+    })) return;
+    try { await deleteReceipt(rcp.id); } catch { toast('Failed to delete', 'error'); return; }
+    const removed = [];
+    if (alsoBills) {
+      for (const bill of onBills) {
+        try { removed.push([bill.id, await stripReceiptFromBill(bill, rcp)]); } catch { toast(`The receipt is deleted, but ${bill.invoiceNumber || 'an invoice'} could not be updated.`, 'warning'); }
+      }
     }
+    const undo = async () => {
+      try {
+        await saveReceipt({ ...rcp });
+        const fresh = await getAllBills();
+        for (const [id, payments] of removed) {
+          const bill = (fresh || []).find(b => b.id === id);
+          // v1.10.90 (#303) - with its GST TDS / TCS back on the invoice.
+          const back = bill && rcp.gstCredit && payments.length ? withGstCredit(bill, rcp, { ...rcp.gstCredit, date: rcp.date }) : bill;
+          if (back) await saveBillPayments(back, [...(back.payments || []).filter(p => !isThis(p)), ...payments]);
+        }
+        toast('Receipt brought back', 'success');
+      } catch { toast('Could not bring the receipt back', 'error'); }
+      window.dispatchEvent(new Event(RECEIPTS_CHANGED_EVENT));
+    };
+    toast(alsoBills ? `Receipt deleted, and its payment removed from ${nos}` : 'Receipt deleted', 'success', 10000, [{ label: 'Undo', onClick: undo }]);
+    loadData();
   };
 
   const printReceipt = (receipt) => {
@@ -280,22 +136,29 @@ export default function ReceiptVoucher() {
           .receipt-sig { text-align: center; }
           .receipt-sig-line { width: 180px; border-bottom: 1.5px solid #1e293b; margin-bottom: 0.25rem; }
           .receipt-sig-label { font-size: 0.75rem; color: #64748b; }
+          .receipt-logo { display: block; max-height: 60px; max-width: 180px; object-fit: contain; margin: 0 auto 0.5rem; }
           .business-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem; }
           .business-details { font-size: 0.75rem; color: #64748b; }
           @media print { body { margin: 0; } .receipt-box { border: none; } }
         </style></head><body>
         ${el.innerHTML}
-        <script>window.print(); window.close();</script>
         </body></html>
       `);
       printWindow.document.close();
+      // v1.10.91 (#348) - "in receipt no print option". The window used to
+      // print itself with a script inside it, which the app's own security rule
+      // (script-src 'self') blocks: it opened and nothing happened. The app
+      // prints it now, once the logo has loaded (3 s at most).
+      const pictures = [...printWindow.document.images].map((img) => (img.complete ? null
+        : new Promise((done) => { img.onload = img.onerror = done; setTimeout(done, 3000); })));
+      Promise.all(pictures).then(() => {
+        printWindow.onafterprint = () => printWindow.close();
+        printWindow.focus();
+        printWindow.print();
+      });
       setPreviewReceipt(null);
     }, 100);
   };
-
-  // v1.10.67 (#66 item 12) — no money is owed on a cancelled invoice.
-  // v1.10.74 - nor on quotes, challans or credit notes: real sales only.
-  const unpaidBills = bills.filter(b => b.status !== 'paid' && countsAsSales(b));
 
   // v1.10.66 (#64 item 2) — receipts saved before this release carry no
   // business. As with expenses they are never assigned automatically: only the
@@ -312,15 +175,12 @@ export default function ReceiptVoucher() {
 
   return (
     <div className="dashboard-container">
-      <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div>
-            <h1 className="page-title">Receipts <HelpButton title="Receipts — how to use" doc="receipts" size={16} /></h1>
-            <p className="page-subtitle">Generate payment receipts for clients</p>
-          </div>
-        </div>
-        <button className="btn btn-primary" onClick={openAdd}><Plus size={18} /> New Receipt</button>
-      </div>
+      <PageHeader
+        title="Receipts"
+        help={{ title: 'Receipts — how to use', doc: 'receipts' }}
+        subtitle="Generate payment receipts for clients"
+        primary={<button title="Write a new receipt for money received" className="btn btn-primary" onClick={openAdd}><Plus size={18} /> New Receipt</button>}
+      />
 
       <UnassignedBanner
         count={unassignedReceipts.length}
@@ -329,97 +189,16 @@ export default function ReceiptVoucher() {
         onAssign={assignUnassignedReceipts}
       />
 
-      {/* Add Modal */}
-      {showForm && (
-        <div className="modal-overlay" onClick={closeForm}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
-            <h3 className="section-title">
-              {editingId ? 'Edit Payment Receipt' : 'New Payment Receipt'}
-              <HelpButton title={editingId ? 'Edit Payment Receipt' : 'New Payment Receipt'} doc={editingId ? 'receipts#edit-receipt' : 'receipts#new-receipt'} size={16} />
-            </h3>
-
-            {/* Quick select from unpaid invoices */}
-            {unpaidBills.length > 0 && !form.againstInvoice && (
-              <div style={{ marginBottom: '1rem' }}>
-                <label className="form-label">Quick Select — Unpaid Invoices<HelpButton title="Quick Select — Unpaid Invoices" doc="receipts#quick-select" size={14} /></label>
-                {/* v1.10.57 — reported (#44 item 2, @sangwanmail-eng):
-                    "payment receipt overlapped". This capped the height of
-                    `.client-picker`, which has no overflow handling — the
-                    class that scrolls is `.client-picker-list`. Ten unpaid
-                    invoices in a 150px box with nothing to clip them simply
-                    spilled out and painted over Receipt No / Date / Amount
-                    underneath. Adding overflow makes the cap actually mean
-                    something. */}
-                <div className="client-picker" style={{ maxHeight: '150px', overflowY: 'auto' }}>
-                  {/* v1.10.74 - was 10; the box scrolls, so show more. */}
-                  {unpaidBills.slice(0, 50).map(bill => (
-                    <button key={bill.id} className="client-picker-item" onClick={() => selectInvoice(bill)}>
-                      <div>
-                        <strong>{bill.clientName}</strong>
-                        <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{bill.invoiceNumber}</span>
-                      </div>
-                      {/* v1.10.23 — hide the outstanding chip on overpaid
-                          bills (they don't need another receipt). */}
-                      {(bill.totalAmount - (bill.paidAmount || 0)) > 0.005 && (
-                        <span style={{ fontWeight: 600 }}>{formatCurrency(bill.totalAmount - (bill.paidAmount || 0))}</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="form-group">
-                <label className="form-label">Receipt No</label>
-                <input type="text" className="form-input" value={form.receiptNo} onChange={e => updateField('receiptNo', e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Date</label>
-                <input type="date" className="form-input" value={form.date} onChange={e => updateField('date', e.target.value)} />
-              </div>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                <label className="form-label" htmlFor="receipt-client">Received From (Client Name) *</label>
-                <input id="receipt-client" type="text" className="form-input" list="receipt-clients" autoComplete="off" placeholder="Start typing a client name"
-                  value={form.clientName} onChange={e => updateField('clientName', e.target.value)} />
-                <datalist id="receipt-clients">{clientNames.map((n) => <option key={n} value={n} />)}</datalist>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Amount *</label>
-                <input type="number" className="form-input" value={form.amount} onChange={e => updateField('amount', e.target.value)} min="0" />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Payment Mode</label>
-                <select className="form-input" value={form.paymentMode} onChange={e => updateField('paymentMode', e.target.value)}>
-                  {PAYMENT_MODES.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Reference / Transaction No</label>
-                <input type="text" className="form-input" value={form.referenceNo} onChange={e => updateField('referenceNo', e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Against Invoice</label>
-                <input type="text" className="form-input" value={form.againstInvoice} onChange={e => updateField('againstInvoice', e.target.value)} placeholder="e.g. INV/2025-26/0001" />
-              </div>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                <label className="form-label">Note (optional)</label>
-                <input type="text" className="form-input" value={form.note} onChange={e => updateField('note', e.target.value)} />
-              </div>
-            </div>
-            <div className="flex gap-2 justify-end mt-4">
-              <button className="btn btn-secondary" onClick={closeForm}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleSave}>Save Receipt</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* v1.10.88 - the receipt window (ReceiptForm.jsx), also opened from Clients, Ctrl+K and the Dashboard. */}
+      {formFor && <ReceiptForm receipt={formFor.receipt || null} onClose={() => setFormFor(null)} />}
 
       {/* Hidden receipt for printing */}
       {previewReceipt && (
         <div style={{ position: 'absolute', left: '-9999px' }} ref={receiptRef}>
           <div className="receipt-box">
             <div className="receipt-header">
+              {/* v1.10.91 (#348) - the business logo, as on its invoices. */}
+              {profile.logo && <img className="receipt-logo" src={profile.logo} alt="" />}
               <p className="business-name">{profile.businessName || 'Your Business'}</p>
               <p className="business-details">{profile.address}</p>
               {profile.gstin && <p className="business-details">GSTIN: {profile.gstin}</p>}
@@ -432,7 +211,7 @@ export default function ReceiptVoucher() {
             {previewReceipt.clientAddress && <div className="receipt-row"><span className="receipt-label">Address:</span><span className="receipt-value">{previewReceipt.clientAddress}</span></div>}
             <div className="receipt-row"><span className="receipt-label">Payment Mode:</span><span className="receipt-value">{previewReceipt.paymentMode}</span></div>
             {previewReceipt.referenceNo && <div className="receipt-row"><span className="receipt-label">Reference No:</span><span className="receipt-value">{previewReceipt.referenceNo}</span></div>}
-            {previewReceipt.againstInvoice && <div className="receipt-row"><span className="receipt-label">Against Invoice:</span><span className="receipt-value">{previewReceipt.againstInvoice}</span></div>}
+            {receiptInvoices(previewReceipt) && <div className="receipt-row"><span className="receipt-label">Against Invoice:</span><span className="receipt-value">{receiptInvoices(previewReceipt)}</span></div>}
             <div className="receipt-amount">{formatCurrency(previewReceipt.amount)}</div>
             <p className="receipt-words">{numberToWords(previewReceipt.amount)}</p>
             {previewReceipt.note && <p style={{ fontSize: '0.85rem', color: '#64748b' }}>Note: {previewReceipt.note}</p>}
@@ -460,7 +239,7 @@ export default function ReceiptVoucher() {
           <div className="empty-state">
             <Receipt size={48} />
             <p>{receipts.length === 0 ? 'No receipts generated yet.' : 'No receipts match your search.'}</p>
-            {receipts.length === 0 && <button className="btn btn-primary" onClick={openAdd}><Plus size={18} /> Create Receipt</button>}
+            {receipts.length === 0 && <button title="Write your first receipt" className="btn btn-primary" onClick={openAdd}><Plus size={18} /> New Receipt</button>}
           </div>
         ) : (
           <div className="table-scroll">
@@ -482,14 +261,14 @@ export default function ReceiptVoucher() {
                     <td className="text-muted">{rcp.date ? new Date(rcp.date).toLocaleDateString('en-IN') : ''}</td>
                     <td><span className="invoice-badge">{rcp.receiptNo}</span></td>
                     <td className="font-medium">{rcp.clientName}</td>
-                    <td className="text-muted">{rcp.againstInvoice || '-'}</td>
+                    <td className="text-muted">{receiptInvoices(rcp) || '-'}</td>
                     <td style={{ textAlign: 'right' }} className="font-bold">{formatCurrency(rcp.amount)}</td>
                     <td className="text-muted">{rcp.paymentMode}</td>
                     <td>
                       <div className="table-actions">
                         <button className="icon-btn icon-btn-blue" onClick={() => printReceipt(rcp)} title="Print"><Printer size={15} /></button>
                         <button className="icon-btn" onClick={() => openEdit(rcp)} title="Edit"><Pencil size={15} /></button>
-                        <button className="icon-btn icon-btn-red" onClick={() => handleDelete(rcp.id)} title="Delete"><Trash2 size={15} /></button>
+                        <button className="icon-btn icon-btn-red" onClick={() => handleDelete(rcp)} title="Delete"><Trash2 size={15} /></button>
                       </div>
                     </td>
                   </tr>

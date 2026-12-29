@@ -7,7 +7,8 @@ import ActionsMenu from './ActionsMenu';
 import { formatCurrency, splitPurchaseTax, parseLocalDate, numberToWords } from '../utils';
 import { purchaseTotals, poStatus, PO_STATUS_LABELS, purchaseLineTax } from '../utils/purchaseOrders';
 import { getPrintSettings } from '../utils/printSettings';
-import { openWhatsAppShare } from '../utils/share';
+import { sendPdfOnWhatsApp } from '../utils/share';
+import { withPdfText } from '../utils/pdfText';
 import { toast } from './Toast';
 import HelpButton from './HelpButton';
 
@@ -34,7 +35,7 @@ function accentRGB(ps) {
 async function buildPoPdf(po, profile) {
   const { jsPDF } = await import('jspdf');
   const ps = getPrintSettings();
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const doc = withPdfText(new jsPDF({ unit: 'mm', format: 'a4' }));
   const L = 15, R = 195;
   const t = purchaseTotals(po.items);
   let y = 18;
@@ -181,18 +182,12 @@ export default function PurchaseOrders({ orders, purchases, ownerProfile, onNew,
       if (!window.open(doc.output('bloburl'), '_blank')) doc.save(pdfName(po));
     } catch (err) { console.error('PO print failed:', err); toast('Could not make the PDF', 'error'); }
   };
-  // On a phone that can share files, the PDF goes along; otherwise the text.
-  const shareWhatsApp = async (po) => {
-    const text = poMessage(po, ownerProfile);
-    try {
-      const file = new File([(await buildPoPdf(po, ownerProfile)).output('blob')], pdfName(po), { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-        await navigator.share({ files: [file], text: text.replace(/\*/g, '') });
-        return;
-      }
-    } catch { /* fall back to the text */ }
-    openWhatsAppShare('', text);
-  };
+  // v1.10.86 - the PDF goes along: the Share sheet on a phone, copied for
+  // Ctrl+V in the chat on the PC (utils/share.js sendPdfOnWhatsApp).
+  const shareWhatsApp = (po) => sendPdfOnWhatsApp({
+    phone: '', toast,
+    prepare: async () => ({ blob: (await buildPoPdf(po, ownerProfile)).output('blob'), fileName: pdfName(po), message: poMessage(po, ownerProfile) }),
+  });
   const shareEmail = (po) => {
     const subject = `Purchase order ${po.poNumber}${ownerProfile?.businessName ? ` from ${ownerProfile.businessName}` : ''}`;
     const body = `Dear ${po.supplierName || 'Sir/Madam'},\n\nPlease supply the following.\n\n${poMessage(po, ownerProfile).replace(/\*/g, '')}\n\nRegards`;
@@ -226,7 +221,7 @@ export default function PurchaseOrders({ orders, purchases, ownerProfile, onNew,
           <div className="empty-state">
             <ClipboardList size={48} />
             <p>{orders.length === 0 ? 'No purchase orders yet.' : 'No purchase orders match your filters.'}</p>
-            {orders.length === 0 && <button className="btn btn-primary" onClick={onNew}>New purchase order</button>}
+            {orders.length === 0 && <button className="btn btn-primary" onClick={onNew} title="Make a new purchase order to send to a supplier">New purchase order</button>}
           </div>
         ) : (
           <div className="table-scroll">
@@ -344,15 +339,15 @@ export default function PurchaseOrders({ orders, purchases, ownerProfile, onNew,
               </div>
               {po.note && <p style={{ fontSize: '0.82rem', ...muted, marginTop: '1rem', whiteSpace: 'pre-wrap' }}>Notes / terms: {po.note}</p>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-                <button className="btn btn-secondary" onClick={close}>Close</button>
-                <button className="btn btn-secondary" onClick={() => { close(); onDuplicate(po); }}><Copy size={14} /> Duplicate</button>
+                <button className="btn btn-secondary" onClick={close} title="Close this purchase order">Close</button>
+                <button className="btn btn-secondary" onClick={() => { close(); onDuplicate(po); }} title="Start a new purchase order copied from this one"><Copy size={14} /> Duplicate</button>
                 {!readOnly && <>
-                  {status === 'open' && <button className="btn btn-secondary" onClick={() => { close(); onEdit(po); }}><Edit3 size={14} /> Edit</button>}
-                  <button className="btn btn-secondary" onClick={() => shareWhatsApp(po)}><MessageCircle size={14} /> WhatsApp</button>
-                  <button className="btn btn-secondary" onClick={() => shareEmail(po)}><Mail size={14} /> Email</button>
-                  <button className="btn btn-secondary" onClick={() => printPdf(po)}><Printer size={14} /> Print</button>
-                  <button className="btn btn-secondary" onClick={() => downloadPdf(po)}><Download size={14} /> Download PDF</button>
-                  <button className="btn btn-primary" onClick={() => { close(); onConvert(po); }}><FileText size={14} /> Convert to purchase bill</button>
+                  {status === 'open' && <button className="btn btn-secondary" onClick={() => { close(); onEdit(po); }} title="Change this purchase order"><Edit3 size={14} /> Edit</button>}
+                  <button className="btn btn-secondary" onClick={() => shareWhatsApp(po)} title="Send this purchase order to the supplier on WhatsApp"><MessageCircle size={14} /> WhatsApp</button>
+                  <button className="btn btn-secondary" onClick={() => shareEmail(po)} title="Send this purchase order to the supplier by email"><Mail size={14} /> Email</button>
+                  <button className="btn btn-secondary" onClick={() => printPdf(po)} title="Print this purchase order"><Printer size={14} /> Print</button>
+                  <button className="btn btn-secondary" onClick={() => downloadPdf(po)} title="Download this purchase order as a PDF"><Download size={14} /> Download PDF</button>
+                  <button className="btn btn-primary" onClick={() => { close(); onConvert(po); }} title="Turn this order into a purchase bill when the goods arrive"><FileText size={14} /> Convert to purchase bill</button>
                 </>}
               </div>
             </div>

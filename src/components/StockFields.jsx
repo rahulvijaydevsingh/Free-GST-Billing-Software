@@ -9,6 +9,7 @@ import { localToday, trackedStock } from '../utils';
 import { saveStockAdjustment } from '../store';
 import HelpButton from './HelpButton';
 import { toast } from './Toast';
+import ComboInput from './ComboInput';
 
 // Category (any level, typed with >) and brand, each with the ones already used.
 export function CategoryBrandFields({ form, products, onChange }) {
@@ -16,16 +17,14 @@ export function CategoryBrandFields({ form, products, onChange }) {
     <>
       <div className="form-group">
         <label className="form-label" htmlFor="product-category">Category (optional) <HelpButton title="Categories and brands" doc="products#categories" size={14} /></label>
-        <input id="product-category" type="text" className="form-input" list="fgsb-category-list" autoComplete="off"
+        <ComboInput id="product-category" type="text" className="form-input" options={categoryOptions(products)} listLabel="Categories used before"
           value={form.category} onChange={(e) => onChange('category', e.target.value)} placeholder="e.g. Garments > Men > Shirts"
           title="A main category, and up to 3 sub-levels after >" />
-        <datalist id="fgsb-category-list">{categoryOptions(products).map((c) => <option key={c} value={c} />)}</datalist>
       </div>
       <div className="form-group">
         <label className="form-label" htmlFor="product-brand">Brand (optional)</label>
-        <input id="product-brand" type="text" className="form-input" list="fgsb-brand-list" autoComplete="off"
+        <ComboInput id="product-brand" type="text" className="form-input" options={brandOptions(products)} listLabel="Brands used before"
           value={form.brand} onChange={(e) => onChange('brand', e.target.value)} placeholder="e.g. DiceCodes" />
-        <datalist id="fgsb-brand-list">{brandOptions(products).map((b) => <option key={b} value={b} />)}</datalist>
       </div>
     </>
   );
@@ -37,7 +36,7 @@ export function AltUnitFields({ form, units, onChange }) {
   if (!open) {
     return (
       <div className="form-group" style={{ gridColumn: 'span 2', margin: 0 }}>
-        <button type="button" className="btn-link" onClick={() => setOpen(true)}
+        <button type="button" className="btn-link" onClick={() => setOpen(true)} title="Add a bigger unit, like a box, and how many pieces are in it"
           style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
           + Also sold or bought in a second unit (e.g. Box = 12 {form.unit || 'Pcs'})
         </button>
@@ -154,8 +153,8 @@ export function StockAdjustModal({ product, onClose, onSaved }) {
         </div>
         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.5rem 0 0' }}>Stock after: <strong>{after}</strong> {product.unit || 'Nos'}. Listed in Reports → Stock.</p>
         <div className="flex gap-2 justify-end mt-4">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={saving}><Save size={16} /> Save adjustment</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} title="Close without changing the stock">Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving} title={saving ? 'Saving…' : 'Change the stock by this amount'}><Save size={16} /> Save adjustment</button>
         </div>
       </div>
     </div>

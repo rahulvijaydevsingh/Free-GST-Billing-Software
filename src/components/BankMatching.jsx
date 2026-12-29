@@ -7,7 +7,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { Landmark, Upload, Check, Search, EyeOff, Receipt, Undo2, Trash2, ArrowDownLeft, ArrowUpRight, ListChecks } from 'lucide-react';
 import {
   getAllBankStatements, saveBankStatement, deleteBankStatement, getAllBills, getAllPurchases, getAllExpenses, getAllDebitNotes, getProfile,
-  saveBill, saveReceipt, deleteReceipt, savePurchase, saveExpense, deleteExpense,
+  saveBill, saveReceipt, deleteReceipt, savePurchase, saveExpense, deleteExpense, reserveReceiptNo,
 } from '../store';
 import { formatCurrency, belongsToProfile, parseLocalDate } from '../utils';
 import { parseBankRows, BANK_NAMES } from '../utils/itr';
@@ -16,12 +16,14 @@ import { withReturns } from '../utils/debitNotes';
 import { newPurchasePaymentId } from '../utils/purchasePayments';
 import {
   toBankLines, freshLines, bookEntries, usedKeys, suggestFor, pickList, entryLabel, matchedLine, ignoredLine, expenseLine, openLine,
-  bankPayment, newInvoicePaymentId, invoiceWithPayment, receiptForPayment, expenseFromLine, bankSummary,
+  bankPayment, newInvoicePaymentId, invoiceWithPayment, receiptForPayment, expenseFromLine, bankSummary, withNextReceiptNo,
   purchaseWithPayments, payStateOf, withoutBankPayment,
 } from '../utils/bankMatch';
 import { toast } from './Toast';
 import { confirmAction } from './ConfirmModal';
 import HelpButton from './HelpButton';
+import PageHeader from './PageHeader';
+import ComboInput from './ComboInput';
 
 const FILTERS = [['open', 'To match'], ['all', 'All lines'], ['done', 'Matched'], ['ignored', 'Ignored']];
 const SHOW_MAX = 300; // ponytail: a plain list; search or pick a statement to see older lines.
@@ -43,6 +45,10 @@ export default function BankMatching({ tabs }) {
   const [books, setBooks] = useState({ bills: [], purchases: [], expenses: [] });
   const [profile, setProfile] = useState(null);
   const [bank, setBank] = useState('');
+  // v1.10.88 (maintainer) - any bank, not only the presets: its name is typed,
+  // and the statement is read by its column names (Date, Narration, Debit...).
+  const OTHER = '__other';
+  const [otherBank, setOtherBank] = useState('');
   const [filter, setFilter] = useState('open');
   const [statementId, setStatementId] = useState('');
   const [search, setSearch] = useState('');
@@ -87,7 +93,8 @@ export default function BankMatching({ tabs }) {
     try {
       const sheets = await fileToSheets(file, 'bank');
       const sheet = sheets.find((s) => s.rows.length >= 2) || sheets[0];
-      const parsed = parseBankRows(sheet?.rows || [], bank);
+      const read = parseBankRows(sheet?.rows || [], bank === OTHER ? '' : bank);
+      const parsed = bank === OTHER && otherBank.trim() ? { ...read, bankName: otherBank.trim().slice(0, 60) } : read;
       const id = `bst_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const incoming = toBankLines(parsed.transactions, id);
       if (!incoming.length) { toast('No transactions found. Use the CSV or Excel statement your bank lets you download.', 'warning'); return; }
@@ -177,7 +184,8 @@ export default function BankMatching({ tabs }) {
         });
         if (!ok) return;
       }
-      const payment = bankPayment(line, newInvoicePaymentId());
+      // v1.10.86 (#202) - with the next receipt number of the RCP series.
+      const payment = await withNextReceiptNo(bankPayment(line, newInvoicePaymentId()), () => reserveReceiptNo(bill.data?.profile || profile));
       const updated = invoiceWithPayment(bill, payment);
       extra.before = payStateOf(bill);
       await saveBill(updated, { overwrite: true });
@@ -275,7 +283,7 @@ export default function BankMatching({ tabs }) {
           <div className="font-medium">{entryLabel(e)}</div>
           <div style={muted}>{entryLine(e)}{why ? ` · ${why.join(', ')}` : ''}</div>
         </div>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => confirmMatch(line, e)} aria-label={`Match to ${entryLabel(e)}`}><Check size={15} /> Use</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => confirmMatch(line, e)} aria-label={`Match to ${entryLabel(e)}`} title="Match this bank line to this entry"><Check size={15} /> Use</button>
       </li>
     );
     return (
@@ -287,7 +295,7 @@ export default function BankMatching({ tabs }) {
               <Search size={16} className="search-icon" />
               <input type="text" className="search-input" placeholder="Invoice no., name or amount" value={pickSearch} onChange={(e) => setPickSearch(e.target.value)} aria-label="Find an invoice, bill or expense" autoFocus />
             </div>
-            <button type="button" className="btn btn-secondary" onClick={() => setPicking(null)}>Close</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setPicking(null)} title="Close the list without matching">Close</button>
           </div>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {best.map((e) => row(e, e.why))}
@@ -297,9 +305,8 @@ export default function BankMatching({ tabs }) {
           {line.debit > 0 && (
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.75rem' }}>
               <label className="form-label" htmlFor="bank-exp-cat" style={{ margin: 0 }}>Or add as an expense, category</label>
-              <input id="bank-exp-cat" className="form-input" style={{ width: 200 }} list="bank-exp-cats" maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} />
-              <datalist id="bank-exp-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => addExpense(line)}><Receipt size={15} /> Add as expense</button>
+              <ComboInput id="bank-exp-cat" className="form-input" style={{ width: 200 }} options={categories} listLabel="Expense categories" maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} />
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => addExpense(line)} title="Save this bank payment as an expense in the chosen category"><Receipt size={15} /> Add as expense</button>
             </div>
           )}
         </td>
@@ -338,24 +345,33 @@ export default function BankMatching({ tabs }) {
 
   return (
     <div className="dashboard-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Bank matching <HelpButton title="Bank matching" doc="cash-book#bank-matching" size={16} /></h1>
-          <p className="page-subtitle">Your bank statement, matched to invoices, bills and expenses</p>
-        </div>
-        {tabs}
-      </div>
+      <PageHeader
+        title="Bank matching"
+        help={{ title: 'Bank matching', doc: 'cash-book#bank-matching' }}
+        subtitle="Your bank statement, matched to invoices, bills and expenses"
+        extras={tabs}
+      />
 
       <div className="glass-panel p-4 mb-6">
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ margin: 0 }}>
             <label className="form-label" htmlFor="bank-name">Bank</label>
-            <select id="bank-name" className="filter-select" value={bank} onChange={(e) => setBank(e.target.value)}>
+            <select id="bank-name" className="filter-select" value={bank} onChange={(e) => setBank(e.target.value)}
+              title="Pick your bank, let the app find it from the file, or choose Other bank to type any bank's name">
               <option value="">Find out from the file</option>
               {BANK_NAMES.map((n) => <option key={n} value={n}>{n}</option>)}
+              <option value={OTHER}>Other bank (type its name)</option>
             </select>
           </div>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {bank === OTHER && (
+            <div className="form-group" style={{ margin: 0 }}>
+              <label className="form-label" htmlFor="bank-other">Bank name</label>
+              <input id="bank-other" className="form-input" style={{ width: 220 }} value={otherBank} maxLength={60}
+                onChange={(e) => setOtherBank(e.target.value)} placeholder="e.g. Punjab & Sind Bank"
+                title="Type your bank's name. The statement is read from its column names: Date, Narration, Debit, Credit and Balance." />
+            </div>
+          )}
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => fileRef.current?.click()} title={busy ? 'Please wait…' : 'Pick your bank statement file to match it with your books'}>
             <Upload size={16} /> Import statement (CSV or Excel)
           </button>
           <input ref={fileRef} type="file" accept=".csv,.xlsx,text/csv" style={{ display: 'none' }} aria-label="Bank statement file"
